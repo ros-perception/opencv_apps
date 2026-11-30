@@ -33,11 +33,16 @@
 
 # test of qrcode_detection
 
+import os
 import unittest
 
 from opencv_apps.msg import DetectionArrayStamped
 from opencv_apps_test import camera, CODES_VIDEO, description, image_view, include, MessagesTest
 import pytest
+
+
+# OpenCV of Ubuntu 22.04 (humble) is built without quirc, so its QRCodeDetector detects but does not decode
+DECODES = os.environ.get('ROS_DISTRO') != 'humble'
 
 
 @pytest.mark.launch_test
@@ -54,4 +59,5 @@ class TestQRCodeDetection(MessagesTest, unittest.TestCase):
     TOPICS = ['qrcode_detection/detections', 'qrcode_detection/image']
     # the QR code of test/make_codes_video.py
     CHECKS = {'qrcode_detection/detections': (DetectionArrayStamped, lambda msg: any(
-        d.label == 'QR_CODE' and d.data == 'opencv_apps' and len(d.corners) == 4 for d in msg.detections))}
+        d.label == 'QR_CODE' and d.data == ('opencv_apps' if DECODES else '') and len(d.corners) == 4
+        for d in msg.detections))}
