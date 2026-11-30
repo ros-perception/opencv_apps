@@ -2,6 +2,11 @@
 Changelog for package opencv_apps
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+3.1.1 (2026-12-01)
+------------------
+* Support ROS 2 humble: cv_bridge.h of humble, and the subscribers polled every second instead of the matched events, which rclcpp of humble does not have (`#197 <https://github.com/ros-perception/opencv_apps/issues/197>`_)
+* Contributors: Kei Okada
+
 3.1.0 (2026-11-23)
 ------------------
 * Add detection_3d: the 3D boxes and the TF frames of the 2D results of the other nodes, with the distances of an RGB-D camera, a monocular depth estimation or a LiDAR (`#177 <https://github.com/ros-perception/opencv_apps/issues/177>`_)
