@@ -173,7 +173,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ROS_DISTRO: [jazzy, kilted, lyrical]  # topic_tools (test_depend) is not released into rolling
+        ROS_DISTRO: [humble, jazzy, kilted, lyrical]  # topic_tools (test_depend) is not released into rolling
     container:
       image: ros:${{ matrix.ROS_DISTRO }}-ros-base
       # shared memory of Fast DDS for the images, see test/ros2/fastdds.xml (64 MB by default of docker)
