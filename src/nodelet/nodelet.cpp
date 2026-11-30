@@ -52,15 +52,24 @@ Nodelet::Nodelet(const std::string& node_name, const rclcpp::NodeOptions& option
   input_check_timer_ = create_wall_timer(std::chrono::seconds(5), [this]() { checkInputsCallback(); });
 #endif
 #ifdef OPENCV_APPS_POLL_CONNECTION
+  // call connectionCallback() when the subscribed state does not match the subscribers, not on every poll (e.g. to
+  // log verbose_connection only on a change)
   connection_timer_ = create_wall_timer(std::chrono::seconds(1), [this]() {
-    size_t num_subscribers;
+    if (always_subscribe_)
+    {
+      return;
+    }
+    bool changed;
     {
       std::lock_guard<std::mutex> lock(connection_mutex_);
-      num_subscribers = numSubscribers();
+      if (connection_status_ == NOT_INITIALIZED)
+      {
+        return;
+      }
+      changed = (numSubscribers() > 0) != (connection_status_ == SUBSCRIBED);
     }
-    if (num_subscribers != polled_num_subscribers_)
+    if (changed)
     {
-      polled_num_subscribers_ = num_subscribers;
       connectionCallback();
     }
   });

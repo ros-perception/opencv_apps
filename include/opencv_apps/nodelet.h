@@ -279,10 +279,6 @@ protected:
    */
   rclcpp::TimerBase::SharedPtr connection_timer_;
 
-  /** @brief
-   * Number of the subscribers at the last poll.
-   */
-  size_t polled_num_subscribers_ = 0;
 #endif
 
   /** @brief
