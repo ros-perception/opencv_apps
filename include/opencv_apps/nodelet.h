@@ -52,8 +52,8 @@
 #include <opencv2/geometry.hpp>
 #endif
 // rclcpp of humble (16) has no matched event of publishers (iron, 21 and later):
-// poll the number of the subscribers instead
-#if RCLCPP_VERSION_MAJOR < 21
+// poll the number of the subscribers instead (ROS 2 only, the ROS 1 shim has the matched event)
+#if defined(ROS2) && RCLCPP_VERSION_MAJOR < 21
 #define OPENCV_APPS_POLL_CONNECTION
 #endif
 
