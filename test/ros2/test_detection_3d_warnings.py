@@ -52,6 +52,8 @@ from rcl_interfaces.msg import Log
 # far more than the queues of the synchronizer (e.g. of the clock of another computer), which never synchronizes them;
 # by a few seconds, the depth of the stamps of slow detections would come in time to be synchronized
 OFFSET = 1000.0
+# the level of the warnings: the constants of byte of rcl_interfaces are bytes on humble, but the level is an int
+WARN = ord(Log.WARN) if isinstance(Log.WARN, bytes) else Log.WARN
 
 
 @pytest.mark.launch_test
@@ -106,7 +108,7 @@ class TestDetection3DWarnings(unittest.TestCase):
 
             def missing():
                 return {name: [parts for parts in warnings if not any(
-                    log.name == name and log.level == Log.WARN and all(p in log.msg for p in parts) for log in logs)]
+                    log.name == name and log.level == WARN and all(p in log.msg for p in parts) for log in logs)]
                     for name, warnings in self.WARNINGS.items()}
 
             end_time = time.time() + self.TIMEOUT
@@ -119,6 +121,6 @@ class TestDetection3DWarnings(unittest.TestCase):
                 rclpy.spin_once(node, timeout_sec=0.1)
             optional = ('match_template_optional', 'dnn_inpainting_optional')
             self.assertEqual([log.msg for log in logs
-                              if log.name in optional and log.level == Log.WARN and 'no publisher' in log.msg], [])
+                              if log.name in optional and log.level == WARN and 'no publisher' in log.msg], [])
         finally:
             rclpy.shutdown()
