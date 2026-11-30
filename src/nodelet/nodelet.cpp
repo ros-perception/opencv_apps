@@ -51,6 +51,20 @@ Nodelet::Nodelet(const std::string& node_name, const rclcpp::NodeOptions& option
 #ifdef ROS2
   input_check_timer_ = create_wall_timer(std::chrono::seconds(5), [this]() { checkInputsCallback(); });
 #endif
+#ifdef OPENCV_APPS_POLL_CONNECTION
+  connection_timer_ = create_wall_timer(std::chrono::seconds(1), [this]() {
+    size_t num_subscribers;
+    {
+      std::lock_guard<std::mutex> lock(connection_mutex_);
+      num_subscribers = numSubscribers();
+    }
+    if (num_subscribers != polled_num_subscribers_)
+    {
+      polled_num_subscribers_ = num_subscribers;
+      connectionCallback();
+    }
+  });
+#endif
 }
 
 void Nodelet::onInitPostProcess()
@@ -172,7 +186,9 @@ rclcpp::QoS Nodelet::subscriberQos(int queue_size) const
 rclcpp::PublisherOptions Nodelet::publisherOptions()
 {
   rclcpp::PublisherOptions options;
+#ifndef OPENCV_APPS_POLL_CONNECTION
   options.event_callbacks.matched_callback = [this](rclcpp::MatchedInfo&) { connectionCallback(); };
+#endif
   return options;
 }
 
@@ -181,6 +197,9 @@ image_transport::Publisher Nodelet::advertiseImage(const std::string& topic, int
   std::lock_guard<std::mutex> lock(connection_mutex_);
 #if __has_include(<image_transport/node_interfaces.hpp>)
   auto pub = image_transport::create_publisher(*this, topic, qos(queue_size), publisherOptions());
+#elif defined(OPENCV_APPS_POLL_CONNECTION)
+  // humble: no PublisherOptions, the subscribers are polled
+  auto pub = image_transport::create_publisher(this, topic, qos(queue_size).get_rmw_qos_profile());
 #else
   auto pub = image_transport::create_publisher(this, topic, qos(queue_size).get_rmw_qos_profile(), publisherOptions());
 #endif
@@ -193,12 +212,33 @@ image_transport::CameraPublisher Nodelet::advertiseCamera(const std::string& top
   std::lock_guard<std::mutex> lock(connection_mutex_);
 #if __has_include(<image_transport/node_interfaces.hpp>)
   auto pub = image_transport::create_camera_publisher(*this, topic, qos(queue_size), publisherOptions());
+#elif defined(OPENCV_APPS_POLL_CONNECTION)
+  // humble: no PublisherOptions, the subscribers are polled
+  auto pub = image_transport::create_camera_publisher(this, topic, qos(queue_size).get_rmw_qos_profile());
 #else
   auto pub =
       image_transport::create_camera_publisher(this, topic, qos(queue_size).get_rmw_qos_profile(), publisherOptions());
 #endif
   camera_publishers_.push_back(pub);
   return pub;
+}
+
+size_t Nodelet::numSubscribers() const
+{
+  size_t num_subscribers = 0;
+  for (const auto& pub : publishers_)
+  {
+    num_subscribers += pub->get_subscription_count();
+  }
+  for (const auto& pub : image_publishers_)
+  {
+    num_subscribers += pub.getNumSubscribers();
+  }
+  for (const auto& pub : camera_publishers_)
+  {
+    num_subscribers += pub.getNumSubscribers();
+  }
+  return num_subscribers;
 }
 
 void Nodelet::connectionCallback()
@@ -216,20 +256,7 @@ void Nodelet::connectionCallback()
   {
     return;
   }
-  size_t num_subscribers = 0;
-  for (const auto& pub : publishers_)
-  {
-    num_subscribers += pub->get_subscription_count();
-  }
-  for (const auto& pub : image_publishers_)
-  {
-    num_subscribers += pub.getNumSubscribers();
-  }
-  for (const auto& pub : camera_publishers_)
-  {
-    num_subscribers += pub.getNumSubscribers();
-  }
-  if (num_subscribers > 0)
+  if (numSubscribers() > 0)
   {
     ever_subscribed_ = true;
     if (connection_status_ != SUBSCRIBED)
