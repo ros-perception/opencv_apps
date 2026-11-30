@@ -38,7 +38,11 @@
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp_components/register_node_macro.hpp>
 #include <image_transport/image_transport.hpp>
+#if __has_include(<cv_bridge/cv_bridge.hpp>)
 #include <cv_bridge/cv_bridge.hpp>
+#else  // humble has cv_bridge.h only
+#include <cv_bridge/cv_bridge.h>
+#endif
 // OpenCV 5 moved the geometric functions of imgproc (e.g. boundingRect, contourArea, convexHull,
 // getRotationMatrix2D) to the geometry module, and goodFeaturesToTrack of imgproc to the features module
 #include <opencv2/core/version.hpp>
