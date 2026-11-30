@@ -36,9 +36,14 @@
 #define OPENCV_APPS_NODELET_H_
 
 #include <rclcpp/rclcpp.hpp>
+#include <rclcpp/version.h>
 #include <rclcpp_components/register_node_macro.hpp>
 #include <image_transport/image_transport.hpp>
+#if __has_include(<cv_bridge/cv_bridge.hpp>)
 #include <cv_bridge/cv_bridge.hpp>
+#else  // humble has cv_bridge.h only
+#include <cv_bridge/cv_bridge.h>
+#endif
 // OpenCV 5 moved the geometric functions of imgproc (e.g. boundingRect, contourArea, convexHull,
 // getRotationMatrix2D) to the geometry module, and goodFeaturesToTrack of imgproc to the features module
 #include <opencv2/core/version.hpp>
@@ -46,6 +51,12 @@
 #include <opencv2/features.hpp>
 #include <opencv2/geometry.hpp>
 #endif
+// rclcpp of humble (16) has no matched event of publishers (iron, 21 and later):
+// poll the number of the subscribers instead (ROS 2 only, the ROS 1 shim has the matched event)
+#if defined(ROS2) && RCLCPP_VERSION_MAJOR < 21
+#define OPENCV_APPS_POLL_CONNECTION
+#endif
+
 #include <sensor_msgs/image_encodings.hpp>
 #include <sensor_msgs/msg/camera_info.hpp>
 #include <sensor_msgs/msg/image.hpp>
@@ -227,6 +238,11 @@ protected:
   rclcpp::PublisherOptions publisherOptions();
 
   /** @brief
+   * Number of the subscribers of all the watching publishers, called with connection_mutex_ locked.
+   */
+  size_t numSubscribers() const;
+
+  /** @brief
    * mutex to call subscribe() and unsubscribe() in
    * critical section.
    */
@@ -256,6 +272,14 @@ protected:
    * WallTimer instance for checking the publishers of the input topics.
    */
   rclcpp::TimerBase::SharedPtr input_check_timer_;
+
+#ifdef OPENCV_APPS_POLL_CONNECTION
+  /** @brief
+   * WallTimer instance for polling the number of the subscribers (humble, no matched event).
+   */
+  rclcpp::TimerBase::SharedPtr connection_timer_;
+
+#endif
 
   /** @brief
    * Number of the checks that each input topic has no publisher in a row.

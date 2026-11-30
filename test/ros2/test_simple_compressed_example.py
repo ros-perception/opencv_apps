@@ -33,6 +33,7 @@
 
 # ROS2 version of test/test-simple-compressed-example.test
 
+import os
 import unittest
 
 import launch_ros.actions
@@ -47,6 +48,8 @@ def generate_test_description():
         launch_ros.actions.Node(
             package='image_transport', executable='republish', name='republish',
             parameters=[{'in_transport': 'raw', 'out_transport': 'compressed'}],
+            # republish of humble takes the transports as its arguments, not as the parameters
+            arguments=['raw', 'compressed'] if os.environ.get('ROS_DISTRO') == 'humble' else [],
             remappings=[('in', 'image'), ('out/compressed', 'image/compressed')]),
         launch_ros.actions.Node(
             package='opencv_apps', executable='simple_compressed_example', name='simple_compressed_example',
