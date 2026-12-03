@@ -83,6 +83,7 @@ class DNNDepthEstimationNodelet : public opencv_apps::Nodelet
   std::mutex mutex_;
   cv::dnn::Net net_;
   bool need_model_update_;
+  bool read_failed_;  // the model could not be read, not retried until the parameters change
   bool metric_depth_;
 
   rcl_interfaces::msg::SetParametersResult parametersCallback(const std::vector<rclcpp::Parameter>& parameters)
@@ -112,12 +113,13 @@ class DNNDepthEstimationNodelet : public opencv_apps::Nodelet
     return result;
   }
 
-  // (re)create the model with the parameters, or retry when it failed to load, called with mutex_
+  // (re)create the model with the parameters, or retry when it failed to download, called with mutex_
   bool updateModel()
   {
-    if (!need_model_update_ && !net_.empty())
-      return true;
+    if (!need_model_update_ && (!net_.empty() || read_failed_))
+      return !read_failed_;
     need_model_update_ = false;
+    read_failed_ = false;
     net_ = cv::dnn::Net();
     int backend, target;
     if (!dnnBackend(backend_, backend, target, get_logger()))
@@ -125,7 +127,21 @@ class DNNDepthEstimationNodelet : public opencv_apps::Nodelet
     std::string model_file = modelFile(model_.empty() ? std::string(MIDAS_MODEL_URL) : model_, get_logger());
     if (model_file.empty())
       return false;
-    net_ = cv::dnn::readNet(model_file);
+    try
+    {
+      net_ = cv::dnn::readNet(model_file);
+    }
+    catch (cv::Exception& e)
+    {
+      // e.g. ReduceMean of Depth Anything V2 Metric by OpenCV 4.5.4 (humble)
+      RCLCPP_ERROR(get_logger(),
+                   "Failed to read the model, Depth Anything V2 Metric needs OpenCV 4.10 or later (4.12 or later "
+                   "for Virtual KITTI, this is %s), or use_cuda:=true of the launch file (OpenCV 4.12): %s",
+                   CV_VERSION, e.what());
+      net_ = cv::dnn::Net();
+      read_failed_ = true;
+      return false;
+    }
     net_.setPreferableBackend(backend);
     net_.setPreferableTarget(target);
     return true;
@@ -259,6 +275,7 @@ public:
     }
     prev_stamp_ = rclcpp::Time(0, 0, RCL_ROS_TIME);
     need_model_update_ = true;
+    read_failed_ = false;
 
     use_camera_info_ = declare_parameter(
         "use_camera_info", false,
