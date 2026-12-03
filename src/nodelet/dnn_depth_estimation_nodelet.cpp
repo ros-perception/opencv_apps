@@ -130,20 +130,24 @@ class DNNDepthEstimationNodelet : public opencv_apps::Nodelet
     try
     {
       net_ = cv::dnn::readNet(model_file);
+      net_.setPreferableBackend(backend);
+      net_.setPreferableTarget(target);
+      // run it once, since an OpenCV may read a model which it cannot run
+      net_.setInput(cv::dnn::blobFromImage(cv::Mat::zeros(input_height_, input_width_, CV_32FC3)));
+      net_.forward();
     }
     catch (cv::Exception& e)
     {
-      // e.g. ReduceMean of Depth Anything V2 Metric by OpenCV 4.5.4 (humble)
+      // e.g. Depth Anything V2 Metric, which OpenCV 4.5.4 (humble) fails to read (ReduceMean), and OpenCV 4.6 (jazzy)
+      // reads but fails to run
       RCLCPP_ERROR(get_logger(),
-                   "Failed to read the model, Depth Anything V2 Metric needs OpenCV 4.10 or later (4.12 or later "
-                   "for Virtual KITTI, this is %s), or use_cuda:=true of the launch file (OpenCV 4.12): %s",
+                   "Failed to read or run the model, Depth Anything V2 Metric needs OpenCV 4.10 or later (4.12 or "
+                   "later for Virtual KITTI, this is %s), or use_cuda:=true of the launch file (OpenCV 4.12): %s",
                    CV_VERSION, e.what());
       net_ = cv::dnn::Net();
       read_failed_ = true;
       return false;
     }
-    net_.setPreferableBackend(backend);
-    net_.setPreferableTarget(target);
     return true;
   }
 

@@ -31,8 +31,8 @@
 # POSSIBILITY OF SUCH DAMAGE.
 
 
-# dnn_depth_estimation with Depth Anything V2 Metric by OpenCV older than 4.10 (e.g. 4.5.4 of humble), which cannot read
-# the model (ReduceMean): an error of the OpenCV version once, not retried for every image, and no depth
+# dnn_depth_estimation with Depth Anything V2 Metric by OpenCV older than 4.10, which cannot read (ReduceMean by 4.5.4 of
+# humble) or run (4.6 of jazzy) the model: an error of the OpenCV version once, not retried for every image, and no depth
 
 import os
 import sys
