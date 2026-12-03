@@ -32,8 +32,8 @@
 
 
 # dnn_depth_estimation with Depth Anything V2 Metric by OpenCV older than 4.10, which cannot read (ReduceMean by 4.5.4
-# of humble) or run (4.6 of jazzy) the model: an error of the OpenCV version once, not retried for every image, and no
-# depth
+# of humble) or run (4.6 of jazzy) the model: an error of the OpenCV version once, not retried for every image but when
+# the parameters change, and no depth
 
 import os
 import sys
@@ -45,6 +45,8 @@ from opencv_apps_test import description, include, TEST_DIR
 import pytest
 import rclpy
 from rcl_interfaces.msg import Log
+from rcl_interfaces.srv import SetParameters
+from rclpy.parameter import Parameter
 from sensor_msgs.msg import Image
 
 MODEL = ('https://huggingface.co/k-okada/depth-anything-v2-metric-small-onnx/resolve/'
@@ -92,5 +94,16 @@ class TestDNNDepthEstimationOldOpenCV(unittest.TestCase):
                 rclpy.spin_once(node, timeout_sec=0.1)
             self.assertEqual(len(errors()), 1, errors())
             self.assertEqual(depths, [])
+            # the model is tried again (and fails again) when the parameters, e.g. input_width, change
+            client = node.create_client(SetParameters, '/dnn_depth_estimation/set_parameters')
+            self.assertTrue(client.wait_for_service(timeout_sec=10.0))
+            future = client.call_async(SetParameters.Request(
+                parameters=[Parameter('input_width', value=392).to_parameter_msg()]))
+            rclpy.spin_until_future_complete(node, future, timeout_sec=10.0)
+            self.assertTrue(future.result().results[0].successful)
+            end_time = time.time() + 30.0
+            while time.time() < end_time and len(errors()) < 2:
+                rclpy.spin_once(node, timeout_sec=0.1)
+            self.assertEqual(len(errors()), 2, errors())
         finally:
             rclpy.shutdown()

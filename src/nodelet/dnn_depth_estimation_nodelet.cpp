@@ -93,10 +93,16 @@ class DNNDepthEstimationNodelet : public opencv_apps::Nodelet
     {
       if (parameter.get_name() == "use_camera_info")
         use_camera_info_ = parameter.as_bool();
-      else if (parameter.get_name() == "input_width")
-        input_width_ = parameter.as_int();
-      else if (parameter.get_name() == "input_height")
-        input_height_ = parameter.as_int();
+      else if (parameter.get_name() == "input_width" || parameter.get_name() == "input_height")
+      {
+        if (parameter.get_name() == "input_width")
+          input_width_ = parameter.as_int();
+        else
+          input_height_ = parameter.as_int();
+        // a model which failed to run in the previous size is tried again in the new size
+        if (read_failed_)
+          need_model_update_ = true;
+      }
       else
       {
         if (parameter.get_name() == "model")
