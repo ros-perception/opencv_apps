@@ -38,7 +38,8 @@ The OpenCV of the distributions has no CUDA, so the launch files of the dnn node
 in a docker image of OpenCV with CUDA with `use_cuda:=true` (by `scripts/run_in_docker`, with the GPUs, the network
 and the shared memory of the host, so the other nodes on the host communicate with it as usual). The images are on
 the GitHub Container Registry, and pulled at the first use (about 10 GB); the host needs the NVIDIA driver and the
-NVIDIA Container Toolkit:
+NVIDIA Container Toolkit. The node in the images is of jazzy, which communicates with the nodes of the other
+distributions, e.g. humble, by Fast DDS, the default RMW (see [the notes](https://ros-perception.github.io/opencv_apps/gpu.html)):
 
 ```bash
 # OpenCV 4.12 with CUDA 12.8 (ghcr.io/ros-perception/opencv_apps:cuda, the default of cuda_image)

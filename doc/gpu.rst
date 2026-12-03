@@ -35,6 +35,18 @@ The images can also be built in opencv_apps, e.g. ``docker build -f docker/cuda/
 CUDA_ARCH_BIN=8.9 -t opencv_apps:cuda .`` (``CUDA_ARCH_BIN`` of your GPU, about an hour), and given by
 ``cuda_image:=opencv_apps:cuda``.
 
+The node in the images is of ROS 2 jazzy (lyrical in ``opencv5-cuda``), which communicates with the nodes of the other
+distributions on the host as well, e.g. humble (the images from humble to the node of ``cuda`` launched on humble, and
+its outputs back to humble). Note that:
+
+* Only Fast DDS (``rmw_fastrtps_cpp``, the default RMW) is in the images: with the other ``RMW_IMPLEMENTATION`` of the
+  host, e.g. ``rmw_cyclonedds_cpp``, the node exits with "RMW implementation not installed".
+* ``ros2 node list`` of humble does not show the node of jazzy, and humble logs "sequence size exceeds remaining
+  buffer", since the GID of the graph (``rmw_dds_common``) is of 24 bytes in humble and of 16 bytes in jazzy; the
+  topics of the node are published and subscribed as usual (``ros2 topic list``, ``ros2 topic hz``).
+* ``debug_view`` (true by default) needs ``DISPLAY`` of the host, without which the node fails on every image ("GTK
+  backend is not available"): give ``debug_view:=false`` on a host of no display.
+
 The new dnn engine of OpenCV 5.1 runs a model on CUDA only if all its layers have CUDA, otherwise the whole model on
 the CPU (it logs "has no CUDA exec; running the whole graph on CPU"), e.g. YOLOX-S runs on the CPU there; its CPU is
 faster than the one of OpenCV 4 for many models, though.
