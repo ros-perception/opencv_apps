@@ -13,8 +13,7 @@ Monocular depth estimation, by default with MiDaS v2.1 small, whose output is th
    * - ROS
      - ROS One, jazzy, kilted, lyrical and later
    * - OpenCV
-     - OpenCV 4.5.4 or later, 4.10 or later for Depth Anything V2 Metric (Hypersim) and 4.12 or later for Depth
-       Anything V2 Metric (Virtual KITTI), or ``use_cuda:=true`` (OpenCV 4.12, see :doc:`../gpu`)
+     - OpenCV 4.5.4 or later for MiDaS, 4.10 or later for Depth Anything V2 Metric (Hypersim) and 4.12 or later for Depth Anything V2 Metric (Virtual KITTI)
    * - Group
      - Depth and 3D localization, the nodes of which publish ``~/inverse_depth`` or ``~/depth`` (Image) of dnn_depth_estimation, and ``~/detections`` (vision_msgs/Detection3DArray), ``~/markers`` (for rviz) and the TF frames of detection_3d
 
