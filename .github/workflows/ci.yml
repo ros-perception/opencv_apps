@@ -190,7 +190,7 @@ jobs:
         run: |
           set -x
           apt-get update -qq
-          rosdep update
+          rosdep update --include-eol-distros  # kilted is end-of-life
           rosdep install -qq -y --from-paths src --ignore-src
       - name: Compile Packages
         run: |
