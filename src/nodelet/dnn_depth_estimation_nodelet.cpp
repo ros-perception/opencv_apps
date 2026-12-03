@@ -83,6 +83,7 @@ class DNNDepthEstimationNodelet : public opencv_apps::Nodelet
   std::mutex mutex_;
   cv::dnn::Net net_;
   bool need_model_update_;
+  bool read_failed_;  // the model could not be read, not retried until the parameters change
   bool metric_depth_;
 
   rcl_interfaces::msg::SetParametersResult parametersCallback(const std::vector<rclcpp::Parameter>& parameters)
@@ -92,10 +93,16 @@ class DNNDepthEstimationNodelet : public opencv_apps::Nodelet
     {
       if (parameter.get_name() == "use_camera_info")
         use_camera_info_ = parameter.as_bool();
-      else if (parameter.get_name() == "input_width")
-        input_width_ = parameter.as_int();
-      else if (parameter.get_name() == "input_height")
-        input_height_ = parameter.as_int();
+      else if (parameter.get_name() == "input_width" || parameter.get_name() == "input_height")
+      {
+        if (parameter.get_name() == "input_width")
+          input_width_ = parameter.as_int();
+        else
+          input_height_ = parameter.as_int();
+        // a model which failed to run in the previous size is tried again in the new size
+        if (read_failed_)
+          need_model_update_ = true;
+      }
       else
       {
         if (parameter.get_name() == "model")
@@ -112,12 +119,13 @@ class DNNDepthEstimationNodelet : public opencv_apps::Nodelet
     return result;
   }
 
-  // (re)create the model with the parameters, or retry when it failed to load, called with mutex_
+  // (re)create the model with the parameters, or retry when it failed to download, called with mutex_
   bool updateModel()
   {
-    if (!need_model_update_ && !net_.empty())
-      return true;
+    if (!need_model_update_ && (!net_.empty() || read_failed_))
+      return !read_failed_;
     need_model_update_ = false;
+    read_failed_ = false;
     net_ = cv::dnn::Net();
     int backend, target;
     if (!dnnBackend(backend_, backend, target, get_logger()))
@@ -125,9 +133,33 @@ class DNNDepthEstimationNodelet : public opencv_apps::Nodelet
     std::string model_file = modelFile(model_.empty() ? std::string(MIDAS_MODEL_URL) : model_, get_logger());
     if (model_file.empty())
       return false;
-    net_ = cv::dnn::readNet(model_file);
-    net_.setPreferableBackend(backend);
-    net_.setPreferableTarget(target);
+    try
+    {
+      net_ = cv::dnn::readNet(model_file);
+      net_.setPreferableBackend(backend);
+      net_.setPreferableTarget(target);
+      // run it once, since an OpenCV may read a model which it cannot run
+      net_.setInput(cv::dnn::blobFromImage(cv::Mat::zeros(input_height_, input_width_, CV_32FC3)));
+      net_.forward();
+    }
+    catch (cv::Exception& e)
+    {
+      // e.g. Depth Anything V2 Metric, which OpenCV 4.5.4 (humble) fails to read (ReduceMean), and OpenCV 4.6 (jazzy)
+      // reads but fails to run, or a broken file of the model
+#if CV_VERSION_MAJOR < 4 || (CV_VERSION_MAJOR == 4 && CV_VERSION_MINOR < 12)
+      const char* hint = "; Depth Anything V2 Metric needs OpenCV 4.10 or later (4.12 or later for Virtual KITTI), or "
+                         "use_cuda:=true of the launch file (OpenCV 4.12)";
+#else
+      const char* hint = "";
+#endif
+      RCLCPP_ERROR(get_logger(),
+                   "Failed to read or run the model %s by OpenCV %s%s; it is tried again when the parameters (model, "
+                   "backend, input_width or input_height) change: %s",
+                   model_file.c_str(), CV_VERSION, hint, e.what());
+      net_ = cv::dnn::Net();
+      read_failed_ = true;
+      return false;
+    }
     return true;
   }
 
@@ -259,6 +291,7 @@ public:
     }
     prev_stamp_ = rclcpp::Time(0, 0, RCL_ROS_TIME);
     need_model_update_ = true;
+    read_failed_ = false;
 
     use_camera_info_ = declare_parameter(
         "use_camera_info", false,

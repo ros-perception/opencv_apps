@@ -405,6 +405,10 @@ if(BUILD_TESTING)
     list(REMOVE_ITEM _launch_tests test/ros2/test_dnn_depth_estimation_metric.py
       test/ros2/test_detection_3d_launch_depth_estimation.py)
   endif()
+  # the error of Depth Anything V2 Metric by OpenCV older than 4.10, which cannot read or run it
+  if(NOT OPENCV_HAVE_DNN OR NOT CURL_FOUND OR NOT OpenCV_VERSION VERSION_LESS "4.10")
+    list(REMOVE_ITEM _launch_tests test/ros2/test_dnn_depth_estimation_old_opencv.py)
+  endif()
   # the onnx models of dnn_superres (DepthToSpace) of dnn_super_resolution need OpenCV 4.12 or later (4.10 fails on them)
   if(NOT OPENCV_HAVE_DNN OR NOT CURL_FOUND OR OpenCV_VERSION VERSION_LESS "4.12")
     list(REMOVE_ITEM _launch_tests test/ros2/test_dnn_super_resolution.py)
