@@ -31,8 +31,9 @@
 # POSSIBILITY OF SUCH DAMAGE.
 
 
-# dnn_depth_estimation with Depth Anything V2 Metric by OpenCV older than 4.10, which cannot read (ReduceMean by 4.5.4 of
-# humble) or run (4.6 of jazzy) the model: an error of the OpenCV version once, not retried for every image, and no depth
+# dnn_depth_estimation with Depth Anything V2 Metric by OpenCV older than 4.10, which cannot read (ReduceMean by 4.5.4
+# of humble) or run (4.6 of jazzy) the model: an error of the OpenCV version once, not retried for every image, and no
+# depth
 
 import os
 import sys
@@ -64,7 +65,7 @@ def generate_test_description():
 
 class TestDNNDepthEstimationOldOpenCV(unittest.TestCase):
 
-    TIMEOUT = 300.0  # the download of the model (99 MB) at the first time
+    TIMEOUT = 120.0  # with the download of the model (99 MB) at the first time, within TIMEOUT 180 of the launch test
 
     def test_error(self):
         rclpy.init()
