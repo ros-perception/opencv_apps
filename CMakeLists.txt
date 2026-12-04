@@ -400,6 +400,13 @@ if(BUILD_TESTING)
   if(NOT OPENCV_HAVE_RGBD)
     list(REMOVE_ITEM _launch_tests test/ros2/test_rgbd_odometry.py)
   endif()
+  # the example of SLAM needs pointcloud_to_laserscan and slam_toolbox, which are not test_depend, as they are not
+  # released into all the distributions (e.g. pointcloud_to_laserscan of kilted)
+  find_package(pointcloud_to_laserscan QUIET)
+  find_package(slam_toolbox QUIET)
+  if(NOT pointcloud_to_laserscan_FOUND OR NOT slam_toolbox_FOUND)
+    list(REMOVE_ITEM _launch_tests test/ros2/test_laser_odometry_slam.py)
+  endif()
   # the tests of the dnn nodes download the models by libcurl
   if(NOT OPENCV_HAVE_DNN OR NOT CURL_FOUND)
     list(REMOVE_ITEM _launch_tests test/ros2/test_dnn_face_detection.py test/ros2/test_dnn_face_recognition.py
