@@ -205,6 +205,96 @@ jobs:
           colcon test --event-handlers console_cohesion+ --ctest-args --output-on-failure
           colcon test-result --verbose
 
+  # NVIDIA Jetson: the ROS 2 of the Ubuntu of JetPack on arm64, with the apt repository of JetPack and its OpenCV
+  # (libopencv-dev 4.8 of repo.download.nvidia.com, without opencv_contrib), as installed on a Jetson.
+  # opencv: ubuntu uses the OpenCV of Ubuntu as "Run on NVIDIA Jetson" of README.md, and runs all the tests;
+  # opencv: jetpack keeps the OpenCV of JetPack, checks the warnings of CMakeLists.txt (rgbd_odometry is not built, and
+  # cv_bridge of apt is linked with another OpenCV), and runs the tests of laser_odometry and of the example of SLAM
+  jetpack:
+    runs-on: ubuntu-${{ matrix.UBUNTU }}-arm
+    name: jetpack (${{ matrix.JETPACK }}, ${{ matrix.ROS_DISTRO }}, OpenCV of ${{ matrix.OPENCV }})
+    strategy:
+      fail-fast: false
+      matrix:
+        JETPACK: ['6.2', '7.2']
+        OPENCV: [ubuntu, jetpack]
+        include:
+          - JETPACK: '6.2'
+            L4T: r36.5  # Jetson Linux 36.5 of JetPack 6.2.3
+            UBUNTU: '22.04'
+            ROS_DISTRO: humble
+          - JETPACK: '7.2'
+            L4T: r39.2  # Jetson Linux 39.2 of JetPack 7.2.2, for Orin and Thor
+            UBUNTU: '24.04'
+            ROS_DISTRO: jazzy
+    container:
+      image: ros:${{ matrix.ROS_DISTRO }}-ros-base
+      options: --shm-size=512m
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Chcekout Source
+        uses: actions/checkout@v4
+        with:
+          path: src/opencv_apps
+      - name: Install the OpenCV of JetPack
+        run: |
+          set -x
+          apt-get update -qq
+          apt-get install -y -qq curl gnupg
+          curl -fsSL https://repo.download.nvidia.com/jetson/jetson-ota-public.asc | gpg --dearmor -o /usr/share/keyrings/jetson.gpg
+          echo "deb [signed-by=/usr/share/keyrings/jetson.gpg] https://repo.download.nvidia.com/jetson/common ${{ matrix.L4T }} main" > /etc/apt/sources.list.d/nvidia-l4t-apt-source.list
+          apt-get update -qq
+          apt-get install -y -qq libopencv libopencv-dev libopencv-python
+      - name: Use the OpenCV of Ubuntu (README.md)
+        if: matrix.OPENCV == 'ubuntu'
+        run: |
+          set -x
+          printf 'Package: libopencv* opencv-* python3-opencv\nPin: origin repo.download.nvidia.com\nPin-Priority: -1\n' > /etc/apt/preferences.d/opencv-ubuntu
+          apt-get install -y -qq --allow-downgrades libopencv-dev/$(. /etc/os-release; echo $VERSION_CODENAME) libopencv-contrib-dev python3-opencv
+      - name: Install Dependencies
+        run: |
+          set -x
+          rosdep update
+          rosdep install -qq -y --from-paths src --ignore-src
+          # the example of SLAM (test_laser_odometry_slam)
+          apt-get install -y -qq ros-$ROS_DISTRO-pointcloud-to-laserscan ros-$ROS_DISTRO-slam-toolbox
+          dpkg -l | grep -E 'libopencv-(dev|contrib-dev) ' || true
+      - name: Compile Packages
+        run: |
+          source /opt/ros/$ROS_DISTRO/setup.bash
+          set -x
+          colcon build --event-handlers console_cohesion+ 2>&1 | tee build.log
+          test ${PIPESTATUS[0]} -eq 0
+      - name: Check the warnings of the OpenCV
+        run: |
+          set -x
+          # the warnings of CMake are wrapped
+          tr -s ' \n' '  ' < build.log > build_line.log
+          if [[ "${{ matrix.OPENCV }}" == "ubuntu" ]]; then
+            ! grep -E "rgbd_odometry is not built|and may crash" build_line.log
+            test -e install/opencv_apps/lib/opencv_apps/rgbd_odometry
+          else
+            grep -o "rgbd_odometry is not built" build_line.log
+            grep -o "and may crash" build_line.log
+            ! test -e install/opencv_apps/lib/opencv_apps/rgbd_odometry
+          fi
+          test -e install/opencv_apps/lib/opencv_apps/laser_odometry
+      - name: Test Packages
+        run: |
+          source /opt/ros/$ROS_DISTRO/setup.bash
+          set -x
+          if [[ "${{ matrix.OPENCV }}" == "ubuntu" ]]; then
+            colcon test --event-handlers console_cohesion+ --ctest-args --output-on-failure
+          else
+            colcon test --event-handlers console_cohesion+ --ctest-args --output-on-failure -R laser_odometry
+          fi
+          colcon test-result --verbose
+          test -e build/opencv_apps/test_results/opencv_apps/test_laser_odometry_slam.xunit.xml
+
   # build only (no test) with OpenCV 5 and opencv_contrib, built in docker/opencv5 (lyrical, CPU only) with cv_bridge
   # of vision_opencv#572; the image is cached by GitHub Actions, and rebuilt (about an hour) when it changes
   opencv5:
