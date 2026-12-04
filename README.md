@@ -62,6 +62,36 @@ Ryzen 9 7950X (16 cores) and NVIDIA GeForce RTX 4090:
 | `opencv_apps:cuda` | 4.12 | CPU (`backend:=cpu`) | 13.4 |
 | `opencv_apps:opencv5-cuda` | 5.1 | CPU (falls back from CUDA) | 36.0 |
 
+## Run on NVIDIA Jetson (JetPack 6 / 7)
+
+| JetPack | Jetson Linux | Ubuntu | ROS 2 | OpenCV of Ubuntu |
+|---|---|---|---|---|
+| 6.2 (Orin) | 36 | 22.04 | humble | 4.5.4 |
+| 7.2 (Orin and Thor) | 39 | 24.04 | jazzy | 4.6 |
+
+The binary packages of ROS 2 (e.g. `ros-jazzy-opencv-apps` and its cv_bridge) are linked with the OpenCV of Ubuntu,
+and run on JetPack as they are, with the OpenCV of JetPack installed. To build opencv_apps from the source (e.g. for
+humble before its release), use the OpenCV of Ubuntu too: JetPack installs its
+own OpenCV 4.8 (`libopencv-dev` of repo.download.nvidia.com, a newer version than that of Ubuntu), which has neither
+opencv_contrib nor CUDA. With it, `rgbd_odometry` (the rgbd module of opencv_contrib) is not built, and the nodes load
+both the OpenCV of JetPack and the OpenCV of Ubuntu of cv_bridge, and may crash (CMake warns of both):
+
+```bash
+# keep the OpenCV of Ubuntu (with opencv_contrib) instead of the OpenCV of JetPack, also at apt upgrade
+sudo tee /etc/apt/preferences.d/opencv-ubuntu << 'EOF'
+Package: libopencv* opencv-* python3-opencv
+Pin: origin repo.download.nvidia.com
+Pin-Priority: -1
+EOF
+sudo apt install --allow-downgrades libopencv-dev/$(lsb_release -cs) libopencv-contrib-dev python3-opencv
+# then build opencv_apps in a workspace, and the example of SLAM of the odometry needs these
+sudo apt install ros-$ROS_DISTRO-pointcloud-to-laserscan ros-$ROS_DISTRO-slam-toolbox
+```
+
+The other packages of JetPack (CUDA, TensorRT, etc.) stay. The CI builds and tests opencv_apps on the Ubuntu and the
+apt repository of JetPack 6.2 and 7.2 on arm64, including the odometry and the 2D map of
+`launch/laser_odometry_slam.launch.xml`.
+
 ## What opencv_apps can do
 
 The nodes are grouped by what they find, e.g. what the whole image shows (image classification), the bounding boxes of
