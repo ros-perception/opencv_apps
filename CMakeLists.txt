@@ -10,6 +10,38 @@ macro(opencv_apps_default_build_type)
   endif()
 endmacro()
 
+# Warn when cv_bridge is linked with another OpenCV than the one found here, e.g. cv_bridge of apt (the OpenCV of
+# Ubuntu) and the OpenCV of JetPack (libopencv-dev of repo.download.nvidia.com, without opencv_contrib): a node then
+# loads both of them, and may crash. Compares the libopencv_core of cv_bridge (objdump -p) with that of opencv_core.
+function(opencv_apps_check_cv_bridge_opencv cv_bridge_library)
+  if(NOT CMAKE_OBJDUMP OR NOT EXISTS "${cv_bridge_library}" OR NOT TARGET opencv_core)
+    return()
+  endif()
+  execute_process(COMMAND ${CMAKE_OBJDUMP} -p ${cv_bridge_library} OUTPUT_VARIABLE _objdump ERROR_QUIET)
+  if(NOT _objdump MATCHES "NEEDED +(libopencv_core[^\n ]*)")
+    return()
+  endif()
+  set(_cv_bridge_core ${CMAKE_MATCH_1})
+  get_target_property(_configs opencv_core IMPORTED_CONFIGURATIONS)
+  foreach(_config ${_configs})
+    get_target_property(_core opencv_core IMPORTED_SONAME_${_config})
+    if(_core)
+      break()
+    endif()
+  endforeach()
+  if(_core AND NOT _core STREQUAL _cv_bridge_core)
+    message(WARNING "cv_bridge (${cv_bridge_library}) is linked with ${_cv_bridge_core}, but opencv_apps is built with "
+      "${_core} (OpenCV ${OpenCV_VERSION} of ${OpenCV_DIR}): the nodes load both of them, and may crash. On JetPack, "
+      "use the OpenCV of Ubuntu (see \"Run on NVIDIA Jetson\" of README.md), or build cv_bridge with this OpenCV.")
+  endif()
+endfunction()
+
+# rgbd_odometry needs the rgbd module of opencv_contrib, which is not in e.g. the OpenCV of JetPack
+macro(opencv_apps_warn_no_rgbd)
+  message(WARNING "rgbd_odometry is not built, as OpenCV ${OpenCV_VERSION} of ${OpenCV_DIR} has no rgbd module of "
+    "opencv_contrib (libopencv-contrib-dev of Ubuntu has it, see \"Run on NVIDIA Jetson\" of README.md for JetPack)")
+endmacro()
+
 # $ENV{ROS_VERSION} is set by ros_environment, which is missing on
 # pre-ros_environment distros (e.g. indigo) and on ROS2 builds that do not
 # depend on it (e.g. the buildfarm's binary jobs). Guess it then: ament sets
@@ -47,6 +79,14 @@ find_package(std_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
 find_package(rosidl_default_generators REQUIRED)
 find_package(OpenCV REQUIRED)
+get_target_property(_cv_bridge_configs cv_bridge::cv_bridge IMPORTED_CONFIGURATIONS)
+foreach(_config ${_cv_bridge_configs})
+  get_target_property(_cv_bridge_library cv_bridge::cv_bridge IMPORTED_LOCATION_${_config})
+  if(_cv_bridge_library)
+    opencv_apps_check_cv_bridge_opencv(${_cv_bridge_library})
+    break()
+  endif()
+endforeach()
 if(TARGET opencv_optflow)
   set(OPENCV_HAVE_OPTFLOW TRUE)
 endif()
@@ -262,6 +302,8 @@ if(TARGET opencv_rgbd AND OpenCV_VERSION VERSION_LESS "5.0")
   set(OPENCV_HAVE_RGBD TRUE)
   list(APPEND _nodelets rgbd_odometry:RGBDOdometryNodelet)
   list(APPEND _nodelet_cppfiles src/nodelet/rgbd_odometry_nodelet.cpp)
+elseif(OpenCV_VERSION VERSION_LESS "5.0")
+  opencv_apps_warn_no_rgbd()
 endif()
 
 add_library(${PROJECT_NAME}_nodelet SHARED
@@ -482,6 +524,12 @@ find_package(catkin REQUIRED COMPONENTS cv_bridge dynamic_reconfigure geometry_m
 find_package(OpenCV REQUIRED)
 message(STATUS "OpenCV VERSION: ${OpenCV_VERSION}")
 message(STATUS "OpenCV Components: ${OpenCV_LIB_COMPONENTS}")
+foreach(_library ${cv_bridge_LIBRARIES})
+  if(_library MATCHES "cv_bridge")
+    opencv_apps_check_cv_bridge_opencv(${_library})
+    break()
+  endif()
+endforeach()
 if(OpenCV_VERSION VERSION_LESS "3.0" OR TARGET opencv_optflow)
   set(OPENCV_HAVE_OPTFLOW TRUE)
 endif()
@@ -961,6 +1009,8 @@ if(tf2_ros_FOUND AND nav_msgs_FOUND)
   if(TARGET opencv_rgbd)
     opencv_apps_add_nodelet(rgbd_odometry src/nodelet/rgbd_odometry_nodelet.cpp)
     set(OPENCV_HAVE_RGBD TRUE)
+  elseif(OpenCV_VERSION VERSION_LESS "5.0")
+    opencv_apps_warn_no_rgbd()
   endif()
 endif()
 
