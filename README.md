@@ -69,12 +69,34 @@ Ryzen 9 7950X (16 cores) and NVIDIA GeForce RTX 4090:
 | 6.2 (Orin) | 36 | 22.04 | humble | 4.5.4 |
 | 7.2 (Orin and Thor) | 39 | 24.04 | jazzy | 4.6 |
 
-The binary packages of ROS 2 (e.g. `ros-jazzy-opencv-apps` and its cv_bridge) are linked with the OpenCV of Ubuntu,
-and run on JetPack as they are, with the OpenCV of JetPack installed. To build opencv_apps from the source (e.g. for
-humble before its release), use the OpenCV of Ubuntu too: JetPack installs its
-own OpenCV 4.8 (`libopencv-dev` of repo.download.nvidia.com, a newer version than that of Ubuntu), which has neither
-opencv_contrib nor CUDA. With it, `rgbd_odometry` (the rgbd module of opencv_contrib) is not built, and the nodes load
-both the OpenCV of JetPack and the OpenCV of Ubuntu of cv_bridge, and may crash (CMake warns of both):
+JetPack installs its own OpenCV 4.8 (`libopencv-dev` of repo.download.nvidia.com, a newer version than that of
+Ubuntu), which has neither opencv_contrib nor CUDA. opencv_apps does not use it: with it, `rgbd_odometry` (the rgbd
+module of opencv_contrib) is not built, and the nodes load both the OpenCV of JetPack and the OpenCV of Ubuntu of
+cv_bridge, and may crash (CMake warns of both). There are two choices, neither of which builds or changes OpenCV on the
+Jetson. The examples run `rgbd_odometry` with an Intel RealSense camera
+(`ros2 launch realsense2_camera rs_launch.py align_depth.enable:=true`).
+
+**1. Docker, with CUDA**: the docker image of opencv_apps for Jetson has ROS 2 and OpenCV with opencv_contrib built
+with CUDA and cuDNN, so the dnn nodes also run on the GPU (`backend:=auto`, the default), and leaves the OpenCV of
+JetPack on the host as it is. `jetson-humble` for JetPack 6.2 (Orin, CUDA 12.6) and `jetson-jazzy` for JetPack 7.2
+(Orin and Thor, CUDA 13.2), built from [docker/jetson/Dockerfile](docker/jetson/Dockerfile). With the GPU
+(`--runtime nvidia`), and with the network and the shared memory of the host as the user of the host
+(`--net=host --ipc=host --user`, for the shared memory of DDS; and `-e ROS_DOMAIN_ID` if it is set), the nodes in the
+container communicate with the nodes on the host as usual:
+
+```bash
+docker run --rm -it --runtime nvidia --net=host --ipc=host --user $(id -u):$(id -g) \
+  ghcr.io/ros-perception/opencv_apps:jetson-jazzy \
+  ros2 launch opencv_apps rgbd_odometry.launch.xml image:=/camera/camera/color/image_raw \
+  depth:=/camera/camera/aligned_depth_to_color/image_raw camera_info:=/camera/camera/color/camera_info
+# or build the image on the Jetson (about an hour or more), in opencv_apps; see the Dockerfile for JetPack 6.2
+docker build -f docker/jetson/Dockerfile -t opencv_apps:jetson-jazzy .
+```
+
+**2. On the host, without CUDA**: the binary packages (e.g. `ros-jazzy-opencv-apps`) are linked with the OpenCV of
+Ubuntu (with opencv_contrib, on the CPU), and run on JetPack as they are, with the OpenCV of JetPack installed. To build
+opencv_apps from the source (e.g. for humble before its release), replace the OpenCV of JetPack by the OpenCV of
+Ubuntu, which keeps the other packages of JetPack (CUDA, TensorRT, etc.) and of ROS:
 
 ```bash
 # keep the OpenCV of Ubuntu (with opencv_contrib) instead of the OpenCV of JetPack, also at apt upgrade
@@ -84,13 +106,13 @@ Pin: origin repo.download.nvidia.com
 Pin-Priority: -1
 EOF
 sudo apt install --allow-downgrades libopencv-dev/$(lsb_release -cs) libopencv-contrib-dev python3-opencv
-# then build opencv_apps in a workspace, and the example of SLAM of the odometry needs these
-sudo apt install ros-$ROS_DISTRO-pointcloud-to-laserscan ros-$ROS_DISTRO-slam-toolbox
+# then build opencv_apps in a workspace, and run it
+ros2 launch opencv_apps rgbd_odometry.launch.xml image:=/camera/camera/color/image_raw \
+  depth:=/camera/camera/aligned_depth_to_color/image_raw camera_info:=/camera/camera/color/camera_info
 ```
 
-The other packages of JetPack (CUDA, TensorRT, etc.) stay. The CI builds and tests opencv_apps on the Ubuntu and the
-apt repository of JetPack 6.2 and 7.2 on arm64, including the odometry and the 2D map of
-`launch/laser_odometry_slam.launch.xml`.
+The CI builds and tests opencv_apps on arm64 with the Ubuntu and the apt repository of JetPack 6.2 and 7.2 (the second
+choice), including the odometry and the 2D map of `launch/laser_odometry_slam.launch.xml`.
 
 ## What opencv_apps can do
 
