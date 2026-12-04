@@ -11,7 +11,7 @@ Interactive segmentation of the object given by a box and/or points with Efficie
    * - opencv_apps
      - 3.1.0 and later
    * - ROS
-     - lyrical and later; not ROS One (OpenCV 4.6), jazzy (OpenCV 4.6), kilted (OpenCV 4.6)
+     - lyrical and later; not ROS One (OpenCV 4.6), jazzy (OpenCV 4.6)
    * - OpenCV
      - OpenCV 4.10 or later, which reads EfficientSAM
    * - Group

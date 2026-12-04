@@ -9,7 +9,7 @@ Finds the contours of the thresholded image, and their bounding rotated rectangl
    * - opencv_apps
      - 1.11 and later (ROS 1), 3.0.0 and later (ROS 2)
    * - ROS
-     - noetic, ROS One, jazzy, kilted, lyrical and later
+     - noetic, ROS One, jazzy, lyrical and later
    * - OpenCV
      - any version of the distributions
    * - Group

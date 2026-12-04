@@ -11,7 +11,7 @@ Edge detection with DexiNed of opencv_zoo (MIT License), whose ~/image is the ed
    * - opencv_apps
      - 3.1.0 and later
    * - ROS
-     - any, with OpenCV built from source; not ROS One (OpenCV 4.6), jazzy (OpenCV 4.6), kilted (OpenCV 4.6), lyrical (OpenCV 4.10); not on lyrical, whose OpenCV 4.10 cannot read DexiNed
+     - any, with OpenCV built from source; not ROS One (OpenCV 4.6), jazzy (OpenCV 4.6), lyrical (OpenCV 4.10); not on lyrical, whose OpenCV 4.10 cannot read DexiNed
    * - OpenCV
      - OpenCV 4.12 or later, which reads DexiNed (4.10 fails on DequantizeLinear)
    * - Group

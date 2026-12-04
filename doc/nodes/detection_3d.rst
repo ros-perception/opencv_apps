@@ -9,7 +9,7 @@ Publishes the 3D boxes (``vision_msgs/Detection3DArray``) and the TF frames ``<l
    * - opencv_apps
      - 3.1.0 and later
    * - ROS
-     - ROS One, jazzy, kilted, lyrical and later
+     - ROS One, jazzy, lyrical and later
    * - OpenCV
      - any version of the distributions
    * - Group

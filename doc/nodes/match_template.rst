@@ -9,7 +9,7 @@ Finds the template image in the image (``cv::matchTemplate()``), and publishes t
    * - opencv_apps
      - 3.0.0 and later
    * - ROS
-     - ROS One, jazzy, kilted, lyrical and later
+     - ROS One, jazzy, lyrical and later
    * - OpenCV
      - OpenCV 3.0 or later
    * - Group

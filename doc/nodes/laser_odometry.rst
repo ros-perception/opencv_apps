@@ -11,7 +11,7 @@ Odometry of a LiDAR, e.g. Livox (Mid-360, Avia) of the non-repetitive scanning, 
    * - opencv_apps
      - 3.1.0 and later
    * - ROS
-     - ROS One, jazzy, kilted, lyrical and later
+     - ROS One, jazzy, lyrical and later
    * - OpenCV
      - any version of the distributions
    * - Group

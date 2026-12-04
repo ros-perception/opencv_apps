@@ -9,7 +9,7 @@ Separates the foreground from the background with the background subtractors of 
    * - opencv_apps
      - 3.0.0 and later
    * - ROS
-     - ROS One, jazzy, kilted, lyrical and later
+     - ROS One, jazzy, lyrical and later
    * - OpenCV
      - the bgsegm module of opencv_contrib for MOG, GMG, CNT, GSOC and LSBP
    * - Group

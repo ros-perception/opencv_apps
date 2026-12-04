@@ -9,7 +9,7 @@ Computes the dense optical flow with the SimpleFlow algorithm (``cv::optflow::ca
    * - opencv_apps
      - 1.11 and later (ROS 1), 3.0.0 and later (ROS 2)
    * - ROS
-     - noetic, ROS One, jazzy, kilted, lyrical and later
+     - noetic, ROS One, jazzy, lyrical and later
    * - OpenCV
      - the optflow module of opencv_contrib
    * - Group

@@ -11,7 +11,7 @@ Super resolution of the image, by default with ESPCN x2, or with FSRCNN x2 or x3
    * - opencv_apps
      - 3.1.0 and later
    * - ROS
-     - any, with OpenCV built from source; not ROS One (OpenCV 4.6), jazzy (OpenCV 4.6), kilted (OpenCV 4.6), lyrical (OpenCV 4.10); not on lyrical, whose OpenCV 4.10 fails on the models
+     - any, with OpenCV built from source; not ROS One (OpenCV 4.6), jazzy (OpenCV 4.6), lyrical (OpenCV 4.10); not on lyrical, whose OpenCV 4.10 fails on the models
    * - OpenCV
      - OpenCV 4.12 or later, which runs the onnx models of dnn_superres (4.10 fails on DepthToSpace)
    * - Group

@@ -9,7 +9,7 @@ Recognizes the faces detected by :doc:`face_detection` with the face recognizers
    * - opencv_apps
      - 1.12.0 and later (ROS 1), 3.0.0 and later (ROS 2)
    * - ROS
-     - noetic, ROS One, jazzy, kilted, lyrical and later
+     - noetic, ROS One, jazzy, lyrical and later
    * - OpenCV
      - any version of the distributions
    * - Group

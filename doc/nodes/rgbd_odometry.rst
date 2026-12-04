@@ -11,7 +11,7 @@ Visual odometry of an RGB-D camera by the odometry of the rgbd module of opencv_
    * - opencv_apps
      - 3.1.0 and later
    * - ROS
-     - ROS One, jazzy, kilted, lyrical and later
+     - ROS One, jazzy, lyrical and later
    * - OpenCV
      - the rgbd module of opencv_contrib (OpenCV 4)
    * - Group

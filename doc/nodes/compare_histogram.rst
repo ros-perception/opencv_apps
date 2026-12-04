@@ -9,7 +9,7 @@ Computes the color histogram of the image (``cv::calcHist()``) and compares it w
    * - opencv_apps
      - 3.0.0 and later
    * - ROS
-     - ROS One, jazzy, kilted, lyrical and later
+     - ROS One, jazzy, lyrical and later
    * - OpenCV
      - any version of the distributions
    * - Group

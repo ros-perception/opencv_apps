@@ -5,7 +5,6 @@
 [![License](https://img.shields.io/badge/license-BSD-blue)](package.xml)
 
 [![jazzy](https://img.shields.io/ros/v/jazzy/opencv_apps)](https://index.ros.org/p/opencv_apps/#jazzy)
-[![kilted](https://img.shields.io/ros/v/kilted/opencv_apps)](https://index.ros.org/p/opencv_apps/#kilted)
 [![lyrical](https://img.shields.io/ros/v/lyrical/opencv_apps)](https://index.ros.org/p/opencv_apps/#lyrical)
 [![noetic](https://img.shields.io/ros/v/noetic/opencv_apps)](https://index.ros.org/p/opencv_apps/#noetic)
 [![ROS One](https://img.shields.io/endpoint?url=https://ros-perception.github.io/opencv_apps/media/ros_one.json)](https://ros.packages.techfak.net/)

@@ -21,11 +21,6 @@
      - Ubuntu 24.04
      - 4.6
      - 3.0.0 and later
-   * - kilted
-     - ROS 2
-     - Ubuntu 24.04
-     - 4.6
-     - 3.0.0 and later
    * - lyrical
      - ROS 2
      - Ubuntu 26.04

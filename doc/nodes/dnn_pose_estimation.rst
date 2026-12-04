@@ -11,7 +11,7 @@ Human pose estimation with MediaPipe BlazePose of opencv_zoo (Apache 2.0): the p
    * - opencv_apps
      - 3.0.0 and later
    * - ROS
-     - lyrical and later; not ROS One (OpenCV 4.6), jazzy (OpenCV 4.6), kilted (OpenCV 4.6)
+     - lyrical and later; not ROS One (OpenCV 4.6), jazzy (OpenCV 4.6)
    * - OpenCV
      - OpenCV 4.9 or later, which reads the MediaPipe models
    * - Group

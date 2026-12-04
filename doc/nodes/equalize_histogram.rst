@@ -9,7 +9,7 @@ Equalizes the histogram of the image (``cv::equalizeHist()`` or CLAHE) to improv
    * - opencv_apps
      - 2.0.3 and later (ROS 1), 3.0.0 and later (ROS 2)
    * - ROS
-     - ROS One, jazzy, kilted, lyrical and later
+     - ROS One, jazzy, lyrical and later
    * - OpenCV
      - any version of the distributions
    * - Group
