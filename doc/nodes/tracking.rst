@@ -9,7 +9,7 @@ Tracks the target with the trackers of OpenCV: MIL, BOOSTING, MEDIANFLOW, TLD, K
    * - opencv_apps
      - 3.0.0 and later
    * - ROS
-     - ROS One, jazzy, kilted, lyrical and later; the trackers other than MIL need libopencv-contrib
+     - ROS One, jazzy, lyrical and later; the trackers other than MIL need libopencv-contrib
    * - OpenCV
      - OpenCV 4.5.1 or later, and the tracking module of opencv_contrib for the trackers other than MIL
    * - Group

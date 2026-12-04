@@ -1,6 +1,8 @@
 # Build the docker images of OpenCV with CUDA and opencv_apps (docker/cuda, docker/opencv5-cuda), for use_cuda:=true of
 # the launch files of the dnn nodes, and publish them on the GitHub Container Registry as
-# ghcr.io/<owner>/opencv_apps:cuda and :opencv5-cuda (and :cuda-<commit>, :opencv5-cuda-<commit>) on the push to indigo.
+# ghcr.io/<owner>/opencv_apps:cuda and :opencv5-cuda (and :cuda-<commit>, :opencv5-cuda-<commit>) on the push to indigo;
+# and the images of NVIDIA Jetson with CUDA (docker/jetson, arm64, on the arm64 runner) as :jetson-humble (JetPack 6.2)
+# and :jetson-jazzy (JetPack 7.2).
 # The layers of OpenCV are cached in the registry (:cuda-cache, :opencv5-cuda-cache), so a push rebuilds only opencv_apps;
 # the first build of OpenCV with CUDA takes hours on the runner.
 name: docker
@@ -20,7 +22,7 @@ concurrency:
 
 jobs:
   image:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner || 'ubuntu-24.04' }}
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -30,6 +32,16 @@ jobs:
             dockerfile: docker/cuda/Dockerfile
           - tag: opencv5-cuda
             dockerfile: docker/opencv5-cuda/Dockerfile
+          - tag: jetson-humble  # JetPack 6.2 (Orin)
+            dockerfile: docker/jetson/Dockerfile
+            build-args: |
+              BASE_IMAGE=nvcr.io/nvidia/l4t-jetpack:r36.4.0
+              ROS_DISTRO=humble
+              CUDA_ARCH_BIN=8.7
+            runner: ubuntu-24.04-arm
+          - tag: jetson-jazzy  # JetPack 7.2 (Orin and Thor)
+            dockerfile: docker/jetson/Dockerfile
+            runner: ubuntu-24.04-arm
     steps:
       - name: Free the disk of the runner for the images of CUDA
         run: |
@@ -50,6 +62,7 @@ jobs:
         with:
           context: .
           file: ${{ matrix.dockerfile }}
+          build-args: ${{ matrix.build-args }}
           push: true
           tags: |
             ${{ steps.image.outputs.name }}:${{ matrix.tag }}

@@ -9,7 +9,7 @@ Detects and decodes the barcodes, e.g. EAN-13 (``cv::barcode::BarcodeDetector``)
    * - opencv_apps
      - 3.0.0 and later
    * - ROS
-     - ROS One, jazzy, kilted, lyrical and later
+     - ROS One, jazzy, lyrical and later
    * - OpenCV
      - OpenCV 4.8 or later, or the barcode module of opencv_contrib
    * - Group

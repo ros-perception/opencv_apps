@@ -11,7 +11,7 @@ Semantic segmentation, by default of the persons with PP-HumanSeg of opencv_zoo,
    * - opencv_apps
      - 3.0.0 and later
    * - ROS
-     - ROS One, jazzy, kilted, lyrical and later
+     - ROS One, jazzy, lyrical and later
    * - OpenCV
      - OpenCV 4.5.4 or later
    * - Group

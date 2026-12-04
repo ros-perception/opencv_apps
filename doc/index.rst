@@ -34,8 +34,12 @@ Installation
 
 .. code-block:: bash
 
-   # ROS 2 (jazzy, kilted, lyrical), ROS 1 (noetic), or ros-one-opencv-apps of ROS One
+   # ROS 2 (jazzy, lyrical), ROS 1 (noetic), or ros-one-opencv-apps of ROS One
    sudo apt install ros-$ROS_DISTRO-opencv-apps
+
+On NVIDIA Jetson (JetPack 6 and 7), run opencv_apps in its docker image, or with the OpenCV of Ubuntu instead of the
+OpenCV of JetPack, see
+`Run on NVIDIA Jetson <https://github.com/ros-perception/opencv_apps#run-on-nvidia-jetson-jetpack-6--7>`_ of README.md.
 
 .. include:: distributions.rst
 

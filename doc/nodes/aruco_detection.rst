@@ -9,7 +9,7 @@ Detects the ArUco markers (``cv::aruco``), and their poses with the camera info 
    * - opencv_apps
      - 3.0.0 and later
    * - ROS
-     - ROS One, jazzy, kilted, lyrical and later
+     - ROS One, jazzy, lyrical and later
    * - OpenCV
      - OpenCV 4.7 or later, or the aruco module of opencv_contrib
    * - Group

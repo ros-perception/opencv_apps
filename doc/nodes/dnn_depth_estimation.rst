@@ -11,7 +11,7 @@ Monocular depth estimation, by default with MiDaS v2.1 small, whose output is th
    * - opencv_apps
      - 3.0.0 and later
    * - ROS
-     - ROS One, jazzy, kilted, lyrical and later
+     - ROS One, jazzy, lyrical and later
    * - OpenCV
      - OpenCV 4.5.4 or later
    * - Group

@@ -11,7 +11,7 @@ Inpainting, fills the masked region of the image with LaMa of opencv_zoo, which 
    * - opencv_apps
      - 3.1.0 and later
    * - ROS
-     - any, with OpenCV built from source; not ROS One (OpenCV 4.6), jazzy (OpenCV 4.6), kilted (OpenCV 4.6), lyrical (OpenCV 4.10)
+     - any, with OpenCV built from source; not ROS One (OpenCV 4.6), jazzy (OpenCV 4.6), lyrical (OpenCV 4.10)
    * - OpenCV
      - OpenCV 5.0 or later, which reads LaMa (OpenCV 4.6 - 4.12 fail to read it)
    * - Group

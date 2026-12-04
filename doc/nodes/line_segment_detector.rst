@@ -9,7 +9,7 @@ Detects the line segments with the line segment detector (LSD, ``cv::LineSegment
    * - opencv_apps
      - 3.0.0 and later
    * - ROS
-     - ROS One, jazzy, kilted, lyrical and later
+     - ROS One, jazzy, lyrical and later
    * - OpenCV
      - OpenCV 3.0 - 3.4.5 or 4.5.4 or later, which have cv::createLineSegmentDetector()
    * - Group

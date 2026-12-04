@@ -9,7 +9,7 @@ Detects the blobs (regions of similar brightness or color) with ``cv::SimpleBlob
    * - opencv_apps
      - 3.0.0 and later
    * - ROS
-     - ROS One, jazzy, kilted, lyrical and later
+     - ROS One, jazzy, lyrical and later
    * - OpenCV
      - any version of the distributions
    * - Group

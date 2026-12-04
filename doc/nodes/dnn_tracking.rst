@@ -11,7 +11,7 @@ This is a demo of the DNN based trackers of OpenCV: DaSiamRPN, NanoTrack and Vit
    * - opencv_apps
      - 3.0.0 and later
    * - ROS
-     - ROS One, jazzy, kilted, lyrical and later; DaSiamRPN on ROS One, jazzy and kilted (OpenCV 4.6), and also NanoTrack and VitTrack on lyrical (OpenCV 4.10)
+     - ROS One, jazzy, lyrical and later; DaSiamRPN on ROS One and jazzy (OpenCV 4.6), and also NanoTrack and VitTrack on lyrical (OpenCV 4.10)
    * - OpenCV
      - OpenCV 4.5.4 or later for DaSiamRPN, 4.7 or later for NanoTrack and 4.9 or later for VitTrack
    * - Group

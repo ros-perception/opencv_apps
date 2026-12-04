@@ -262,10 +262,10 @@ TOPIC_NOTES = {
     'contour_moments': {'~/contours': RECOMMENDED + 'The contours, in the order of ``~/moments`` (by the area).'},
 }
 # the distributions, their OpenCV, and the latest version of opencv_apps for them (None for the latest release):
-# 3.0.0 supports ROS 2, and is not released for noetic (end of life), whose last release is 2.0.2
+# 3.0.0 supports ROS 2, and is not released for noetic (end of life), whose last release is 2.0.2; kilted (end of
+# life) is not listed
 DISTRIBUTIONS = [('noetic', 'ROS 1', '20.04', '4.2', '2.0.2'), ('ROS One', 'ROS 1', '24.04', '4.6', None),
-                 ('jazzy', 'ROS 2', '24.04', '4.6', None), ('kilted', 'ROS 2', '24.04', '4.6', None),
-                 ('lyrical', 'ROS 2', '26.04', '4.10', None)]
+                 ('jazzy', 'ROS 2', '24.04', '4.6', None), ('lyrical', 'ROS 2', '26.04', '4.10', None)]
 # the version of opencv_apps which added each node (CHANGELOG.rst), 1.11 for the nodes of the first releases
 SINCE = {'adding_images': '1.11.14', 'threshold': '1.11.14', 'smoothing': '1.11.14',
          'corner_harris': '1.11.15', 'discrete_fourier_transform': '1.11.15', 'hsv_color_filter': '1.11.15',
@@ -312,8 +312,8 @@ for _node in ['dnn_face_detection', 'dnn_face_recognition', 'dnn_facial_expressi
 
 
 # the notes of the distributions, which depend on their OpenCV
-ROS_NOTES = {'dnn_tracking': 'DaSiamRPN on ROS One, jazzy and kilted (OpenCV 4.6), and also NanoTrack and VitTrack on '
-                             'lyrical (OpenCV 4.10)',
+ROS_NOTES = {'dnn_tracking': 'DaSiamRPN on ROS One and jazzy (OpenCV 4.6), and also NanoTrack and VitTrack on lyrical '
+                             '(OpenCV 4.10)',
              'tracking': 'the trackers other than MIL need libopencv-contrib',
              'dnn_edge_detection': 'not on lyrical, whose OpenCV 4.10 cannot read DexiNed',
              'dnn_super_resolution': 'not on lyrical, whose OpenCV 4.10 fails on the models'}

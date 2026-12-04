@@ -11,7 +11,7 @@ Person re-identification of the people detected by another node (e.g. ~/detectio
    * - opencv_apps
      - 3.1.0 and later
    * - ROS
-     - ROS One, jazzy, kilted, lyrical and later
+     - ROS One, jazzy, lyrical and later
    * - OpenCV
      - OpenCV 4.5.4 or later
    * - Group
