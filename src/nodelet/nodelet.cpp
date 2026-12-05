@@ -172,7 +172,13 @@ rclcpp::QoS Nodelet::subscriberQos(int queue_size) const
 rclcpp::PublisherOptions Nodelet::publisherOptions()
 {
   rclcpp::PublisherOptions options;
+  // matched_callback (rclcpp::event_handler.hpp) landed alongside the
+  // image_transport node_interfaces.hpp-based create_publisher() overloads
+  // below; Humble's rclcpp (qos_event.hpp, no event_handler.hpp) has
+  // neither, so there's nowhere to attach this callback there at all.
+#if __has_include(<rclcpp/event_handler.hpp>)
   options.event_callbacks.matched_callback = [this](rclcpp::MatchedInfo&) { connectionCallback(); };
+#endif
   return options;
 }
 
@@ -182,7 +188,10 @@ image_transport::Publisher Nodelet::advertiseImage(const std::string& topic, int
 #if __has_include(<image_transport/node_interfaces.hpp>)
   auto pub = image_transport::create_publisher(*this, topic, qos(queue_size), publisherOptions());
 #else
-  auto pub = image_transport::create_publisher(this, topic, qos(queue_size).get_rmw_qos_profile(), publisherOptions());
+  // Humble's image_transport::create_publisher() free function takes no
+  // PublisherOptions parameter at all (node ptr, topic, rmw_qos_profile_t
+  // only), so publisherOptions() isn't passed here either.
+  auto pub = image_transport::create_publisher(this, topic, qos(queue_size).get_rmw_qos_profile());
 #endif
   image_publishers_.push_back(pub);
   return pub;
@@ -194,8 +203,9 @@ image_transport::CameraPublisher Nodelet::advertiseCamera(const std::string& top
 #if __has_include(<image_transport/node_interfaces.hpp>)
   auto pub = image_transport::create_camera_publisher(*this, topic, qos(queue_size), publisherOptions());
 #else
-  auto pub =
-      image_transport::create_camera_publisher(this, topic, qos(queue_size).get_rmw_qos_profile(), publisherOptions());
+  // Same as advertiseImage() above: Humble's create_camera_publisher() has
+  // no PublisherOptions parameter either.
+  auto pub = image_transport::create_camera_publisher(this, topic, qos(queue_size).get_rmw_qos_profile());
 #endif
   camera_publishers_.push_back(pub);
   return pub;
