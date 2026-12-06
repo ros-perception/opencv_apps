@@ -33,9 +33,10 @@
  *  POSSIBILITY OF SUCH DAMAGE.
  *********************************************************************/
 
-// https://github.com/opencv/opencv_contrib/tree/4.x/modules/rgbd
+// https://github.com/opencv/opencv_contrib/tree/4.x/modules/rgbd (OpenCV 4), and the ptcloud module of OpenCV 5
 /**
- * Visual odometry of an RGB-D camera by the odometry of the rgbd module of opencv_contrib: the motion of the camera
+ * Visual odometry of an RGB-D camera by the odometry of the rgbd module of opencv_contrib (cv::Odometry of the ptcloud
+ * module in OpenCV 5, without opencv_contrib): the motion of the camera
  * between the consecutive images by the photometric error of the image (rgbd), the geometric error of the depth
  * (icp) or both (rgbd_icp), accumulated into the pose of the robot (base_frame, by the TF of the camera on it) in
  * odom_frame, published as nav_msgs/Odometry and the TF odom_frame -> base_frame, e.g. for slam_toolbox and Nav2.
@@ -44,7 +45,13 @@
 #include "opencv_apps/odometry_nodelet.h"
 
 #include <opencv2/imgproc/imgproc.hpp>
+#include <opencv2/core/version.hpp>
+// cv::rgbd::Odometry of opencv_contrib is cv::Odometry of the ptcloud module in OpenCV 5
+#if CV_VERSION_MAJOR >= 5
+#include <opencv2/ptcloud.hpp>
+#else
 #include <opencv2/rgbd.hpp>
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -95,11 +102,19 @@ class RGBDOdometryNodelet : public opencv_apps::OdometryNodelet
   // manager of ROS 1)
   std::mutex mutex_;
   bool need_odometry_update_;
+#if CV_VERSION_MAJOR >= 5
+  std::shared_ptr<cv::Odometry> odometry_;
+#else
   cv::Ptr<cv::rgbd::Odometry> odometry_;
+#endif
   cv::Mat camera_matrix_;
   // the keyframe, to which the images are registered until the camera moves keyframe_distance or keyframe_angle,
   // and the poses of the keyframe and of the previous image, in the frame of the camera at the first image
+#if CV_VERSION_MAJOR >= 5
+  std::shared_ptr<cv::OdometryFrame> keyframe_;
+#else
   cv::Ptr<cv::rgbd::OdometryFrame> keyframe_;
+#endif
   cv::Matx44d keyframe_pose_;
   cv::Matx44d previous_pose_;
   cv::Matx44d previous_motion_;  // for the initial guess of the constant velocity
@@ -139,9 +154,34 @@ class RGBDOdometryNodelet : public opencv_apps::OdometryNodelet
       return true;
     need_odometry_update_ = false;
     camera_matrix_ = camera_matrix.clone();
-    keyframe_.release();  // the cache of the frame depends on the odometry
+    keyframe_.reset();  // the cache of the frame depends on the odometry
     float min_depth = static_cast<float>(min_depth_), max_depth = static_cast<float>(max_depth_);
     float max_depth_diff = static_cast<float>(max_depth_diff_);
+#if CV_VERSION_MAJOR >= 5
+    // the odometry of the depth (icp), of the image (rgbd) or of both (rgbd_icp), as cv::rgbd::ICPOdometry,
+    // RgbdOdometry and RgbdICPOdometry of OpenCV 4
+    cv::OdometryType type;
+    if (method_ == "icp")
+      type = cv::OdometryType::DEPTH;
+    else if (method_ == "rgbd_icp")
+      type = cv::OdometryType::RGB_DEPTH;
+    else if (method_ == "rgbd")
+      type = cv::OdometryType::RGB;
+    else
+    {
+      RCLCPP_ERROR(get_logger(), "Unknown method %s, use rgbd, icp or rgbd_icp", method_.c_str());
+      odometry_.reset();
+      return false;
+    }
+    cv::OdometrySettings settings;
+    cv::Mat camera_matrix_32f;  // OdometrySettings takes the camera matrix of float only
+    camera_matrix_.convertTo(camera_matrix_32f, CV_32F);
+    settings.setCameraMatrix(camera_matrix_32f);
+    settings.setMinDepth(min_depth);
+    settings.setMaxDepth(max_depth);
+    settings.setMaxDepthDiff(max_depth_diff);
+    odometry_ = std::make_shared<cv::Odometry>(type, settings, cv::OdometryAlgoType::COMMON);
+#else
     if (method_ == "icp")
       odometry_ = cv::rgbd::ICPOdometry::create(camera_matrix_, min_depth, max_depth, max_depth_diff);
     else if (method_ == "rgbd_icp")
@@ -151,9 +191,10 @@ class RGBDOdometryNodelet : public opencv_apps::OdometryNodelet
     else
     {
       RCLCPP_ERROR(get_logger(), "Unknown method %s, use rgbd, icp or rgbd_icp", method_.c_str());
-      odometry_.release();
+      odometry_.reset();
       return false;
     }
+#endif
     return true;
   }
 
@@ -259,11 +300,17 @@ class RGBDOdometryNodelet : public opencv_apps::OdometryNodelet
       // restart the odometry at the first image, or when the time goes back, e.g. a bag played in a loop
       if (restartOdometry(rclcpp::Time(header.stamp)))
       {
-        keyframe_.release();
+        keyframe_.reset();
         previous_pose_ = previous_motion_ = cv::Matx44d::eye();
       }
+#if CV_VERSION_MAJOR >= 5
+      // the frame for the odometry, as the source (the keyframe later) and as the destination
+      std::shared_ptr<cv::OdometryFrame> frame = std::make_shared<cv::OdometryFrame>(depth, gray);
+      odometry_->prepareFrame(*frame);
+#else
       cv::Ptr<cv::rgbd::OdometryFrame> frame = cv::rgbd::OdometryFrame::create(gray, depth);
       odometry_->prepareFrameCache(frame, cv::rgbd::OdometryFrame::CACHE_ALL);
+#endif
       cv::Matx44d motion = cv::Matx44d::eye();  // of the camera from the previous image to this image
       // the first image, or the first image after the odometry is recreated (its frames have the caches of it)
       if (!keyframe_)
@@ -277,11 +324,17 @@ class RGBDOdometryNodelet : public opencv_apps::OdometryNodelet
         // Rt transforms the points of the keyframe into this image, the inverse of the camera in the keyframe; the
         // initial guess of the constant velocity
         cv::Matx44d guess = previous_pose_ * previous_motion_;
-        cv::Mat rt, init(keyframe_pose_.inv() * guess);
-        init = init.inv();
+        cv::Mat rt;
         cv::Matx44d pose = guess;
-        // the result of compute(), as rt may be left even when it fails
+        // the result of compute(), as rt may be left even when it fails; cv::Odometry of OpenCV 5 takes no initial
+        // guess, which is then only the pose when the odometry fails
+#if CV_VERSION_MAJOR >= 5
+        bool registered = odometry_->compute(*keyframe_, *frame, rt);
+#else
+        cv::Mat init(keyframe_pose_.inv() * guess);
+        init = init.inv();
         bool registered = odometry_->compute(keyframe_, frame, rt, init);
+#endif
         if (registered)
           pose = keyframe_pose_ * cv::Matx44d(rt).inv();
         else
@@ -292,9 +345,16 @@ class RGBDOdometryNodelet : public opencv_apps::OdometryNodelet
         cv::Matx44d from_keyframe = keyframe_pose_.inv() * pose;
         cv::Vec3d axis_angle;
         cv::Rodrigues(cv::Matx33d(from_keyframe.get_minor<3, 3>(0, 0)), axis_angle);
-        if (!registered ||
+        bool new_keyframe =
+            !registered ||
             cv::norm(cv::Vec3d(from_keyframe(0, 3), from_keyframe(1, 3), from_keyframe(2, 3))) > keyframe_distance_ ||
-            cv::norm(axis_angle) > keyframe_angle_)
+            cv::norm(axis_angle) > keyframe_angle_;
+#if CV_VERSION_MAJOR >= 5
+        // without the initial guess, cv::Odometry of OpenCV 5 often fails to register the image to a keyframe some
+        // images before (e.g. 0.15 m and more, at 0.05 m per image), so the keyframe is always the previous image
+        new_keyframe = true;
+#endif
+        if (new_keyframe)
         {
           keyframe_ = frame;
           keyframe_pose_ = pose;
@@ -408,7 +468,7 @@ public:
         "method", std::string("rgbd_icp"),
         paramDescriptor("Method of the odometry: rgbd (the photometric error of the image, cv::rgbd::RgbdOdometry), "
                         "icp (the geometric error of the depth, cv::rgbd::ICPOdometry) or rgbd_icp (both, "
-                        "cv::rgbd::RgbdICPOdometry)"));
+                        "cv::rgbd::RgbdICPOdometry); with OpenCV 5, cv::Odometry of RGB, DEPTH or RGB_DEPTH"));
     use_image_ = declare_parameter(
         "use_image", true,
         paramDescriptor("Subscribe the image; false for a depth camera without the image, of method icp"));
@@ -422,11 +482,13 @@ public:
     max_depth_ = declare_parameter("max_depth", 4.0, paramDescriptor("Maximum valid depth (m).", 0.0, 1000.0));
     keyframe_distance_ = declare_parameter(
         "keyframe_distance", 0.1,
-        paramDescriptor("The images are registered to the keyframe until the camera moves this distance (m) from it.",
+        paramDescriptor("The images are registered to the keyframe until the camera moves this distance (m) from it "
+                        "(with OpenCV 5, each image to the previous one).",
                         0.0, 10.0));
     keyframe_angle_ = declare_parameter(
         "keyframe_angle", 0.1,
-        paramDescriptor("The images are registered to the keyframe until the camera turns this angle (rad) from it.",
+        paramDescriptor("The images are registered to the keyframe until the camera turns this angle (rad) from it "
+                        "(with OpenCV 5, each image to the previous one).",
                         0.0, 3.2));
     max_depth_diff_ = declare_parameter(
         "max_depth_diff", 0.07,
