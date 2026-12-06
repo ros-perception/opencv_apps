@@ -3,7 +3,7 @@ rgbd_odometry
 
 The visual odometry of an RGB-D camera (cv::rgbd::RgbdOdometry, ICPOdometry and RgbdICPOdometry).
 
-Visual odometry of an RGB-D camera by the odometry of the rgbd module of opencv_contrib: the motion of the camera between the consecutive images by the photometric error of the image (rgbd), the geometric error of the depth (icp) or both (rgbd_icp), accumulated into the pose of the robot (base_frame, by the TF of the camera on it) in odom_frame, published as nav_msgs/Odometry and the TF odom_frame -> base_frame, e.g. for slam_toolbox and Nav2.
+Visual odometry of an RGB-D camera by the odometry of the rgbd module of opencv_contrib (cv::Odometry of the ptcloud module in OpenCV 5, without opencv_contrib): the motion of the camera between the consecutive images by the photometric error of the image (rgbd), the geometric error of the depth (icp) or both (rgbd_icp), accumulated into the pose of the robot (base_frame, by the TF of the camera on it) in odom_frame, published as nav_msgs/Odometry and the TF odom_frame -> base_frame, e.g. for slam_toolbox and Nav2.
 
 .. list-table::
    :stub-columns: 1
@@ -13,7 +13,7 @@ Visual odometry of an RGB-D camera by the odometry of the rgbd module of opencv_
    * - ROS
      - ROS One, jazzy, kilted, lyrical and later
    * - OpenCV
-     - the rgbd module of opencv_contrib (OpenCV 4)
+     - the rgbd module of opencv_contrib with OpenCV 4, the ptcloud module of OpenCV with OpenCV 5
    * - Group
      - Odometry and maps, the nodes of which publish ``~/odom`` (nav_msgs/Odometry), the TF odom -> base_frame, ``~/path`` (nav_msgs/Path) and ``~/map`` (PointCloud2, the 3D map)
 
