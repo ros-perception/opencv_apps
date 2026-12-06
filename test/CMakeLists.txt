@@ -142,6 +142,12 @@ else()
     test-dnn_semantic_segmentation.test test-dnn_depth_estimation.test
     test-dnn_image_classification.test test-dnn_facial_expression_recognition.test)
 endif()
+# the error of Depth Anything V2 Metric by OpenCV older than 4.10, which cannot read or run it
+if(OPENCV_HAVE_DNN AND CURL_FOUND AND OpenCV_VERSION VERSION_LESS "4.10")
+  add_rostest(test-dnn_depth_estimation_old_opencv.test ARGS gui:=false)
+else()
+  list(APPEND _skip_test_files test-dnn_depth_estimation_old_opencv.test)
+endif()
 # the MediaPipe models of dnn_pose_estimation and dnn_hand_pose_estimation need OpenCV 4.9 or later
 if(OPENCV_HAVE_DNN AND CURL_FOUND AND NOT OpenCV_VERSION VERSION_LESS "4.9")
   add_rostest(test-dnn_pose_estimation.test ARGS gui:=false)

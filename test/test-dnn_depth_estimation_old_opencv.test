@@ -1,0 +1,21 @@
+<launch>
+  <arg name="gui" default="true" />
+
+  <!-- the RGB images of test/rgbd_walking.mp4 in a loop (10 Hz), on image -->
+  <node name="publish_rgbd" pkg="opencv_apps" type="publish_rgbd.py" />
+
+  <!-- dnn_depth_estimation_nodelet.cpp with Depth Anything V2 Metric, which OpenCV older than 4.10 cannot read or run;
+       the model is downloaded at the first time -->
+  <include file="$(find opencv_apps)/launch/dnn_depth_estimation.launch" >
+    <arg name="debug_view" value="$(arg gui)" />
+    <arg name="image" value="image" />
+    <arg name="model" value="https://huggingface.co/k-okada/depth-anything-v2-metric-small-onnx/resolve/5494458701c7274fa82af484e2f2d226c948b54d/depth_anything_v2_metric_hypersim_vits_518.onnx" />
+    <arg name="input_width" value="518" />
+    <arg name="input_height" value="518" />
+    <arg name="metric_depth" value="true" />
+  </include>
+
+  <!-- the error of the OpenCV version once, not for every image but again when input_width changes, and no depth -->
+  <test test-name="dnn_depth_estimation_old_opencv_test" pkg="opencv_apps"
+        type="check_dnn_depth_estimation_old_opencv.py" time-limit="300" />
+</launch>

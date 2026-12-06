@@ -38,7 +38,10 @@ The OpenCV of the distributions has no CUDA, so the launch files of the dnn node
 `dnn_*.launch` of ROS 1) run the node in a docker image of OpenCV with CUDA with `use_cuda:=true` (by `scripts/run_in_docker`, with the GPUs, the network
 and the shared memory of the host, so the other nodes on the host communicate with it as usual). The images are on
 the GitHub Container Registry, and pulled at the first use (about 10 GB); the host needs the NVIDIA driver and the
-NVIDIA Container Toolkit:
+NVIDIA Container Toolkit. The node in the images of ROS 2 is of jazzy (`cuda-ros2`) or lyrical (`opencv5-cuda-ros2`),
+which communicates with the nodes of the other ROS 2 distributions, e.g. humble, by Fast DDS, the default RMW, and the
+node in the images of ROS 1 (`cuda-ros1`, `opencv5-cuda-ros1`) is of ROS One, which communicates with the other ROS 1
+distributions, e.g. noetic (see [the notes](https://ros-perception.github.io/opencv_apps/gpu.html)):
 
 ```bash
 # OpenCV 4.12 with CUDA 12.8 (ghcr.io/ros-perception/opencv_apps:cuda-ros2, the default of cuda_image)

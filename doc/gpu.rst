@@ -54,6 +54,29 @@ of your GPU, about an hour), and given by ``cuda_image:=opencv_apps:cuda-ros2``.
 (e.g. the OpenCV of the distributions) or no CUDA device is found. ``OPENCV_APPS_DOCKER_GPUS=`` (empty) runs the node
 in the image without the GPUs, e.g. on a host without the NVIDIA Container Toolkit.
 
+The node in the images of ROS 2 is of jazzy (lyrical in ``opencv5-cuda-ros2``), which communicates with the nodes of
+the other distributions on the host as well, e.g. humble (the images from humble to the node of ``cuda-ros2`` launched on
+humble, and its outputs back to humble). Note that:
+
+* Only Fast DDS (``rmw_fastrtps_cpp``, the default RMW) is in the images: with the other ``RMW_IMPLEMENTATION`` of the
+  host, e.g. ``rmw_cyclonedds_cpp``, the node exits with "RMW implementation not installed".
+* ``ros2 node list`` of humble does not show the node of jazzy, and humble logs "sequence size exceeds remaining
+  buffer", since the GID of the graph (``rmw_dds_common``) is of 24 bytes in humble and of 16 bytes in jazzy; the
+  topics of the node are published and subscribed as usual (``ros2 topic list``, ``ros2 topic hz``).
+* ``debug_view`` (true by default) needs ``DISPLAY`` of the host, without which the node fails on every image ("GTK
+  backend is not available"): give ``debug_view:=false`` on a host of no display.
+
+The node in the images of ROS 1 (``cuda-ros1``, ``opencv5-cuda-ros1``) is of ROS One (ROS 1 on Ubuntu 24.04), which
+communicates with the master and the nodes of the other ROS 1 distributions on the host, e.g. noetic (checked with a
+master and an image publisher of ``ros:noetic-ros-base`` and the node of ``cuda-ros1``: ``rosnode list`` and
+``rosnode info`` show the node, noetic receives its ``~image`` at the rate of the input, and ``dynparam`` reads its
+parameters). ``ROS_MASTER_URI``, ``ROS_IP`` and ``ROS_HOSTNAME`` of the host are given to the node. Note that:
+
+* The messages of opencv_apps (e.g. ``~detections``, ``opencv_apps/DetectionArrayStamped``) need opencv_apps of the
+  same version on the host to be read there (``rostopic echo`` of noetic without it: "Cannot load message class"); the
+  standard messages (``sensor_msgs/Image``, ...) are read as they are.
+* ``debug_view`` needs ``DISPLAY`` of the host as in ROS 2: give ``debug_view:=false`` on a host of no display.
+
 The new dnn engine of OpenCV 5.1 runs a model on CUDA only if all its layers have CUDA, otherwise the whole model on
 the CPU (it logs "has no CUDA exec; running the whole graph on CPU"), e.g. YOLOX-S runs on the CPU there; its CPU is
 faster than the one of OpenCV 4 for many models, though.
