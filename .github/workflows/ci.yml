@@ -167,6 +167,166 @@ jobs:
           catkin build --no-status -sv ${{ matrix.CATKIN_OPTIONS }} --cmake-args -DCATKIN_ENABLE_TESTING=OFF -DCMAKE_VERBOSE_MAKEFILE:BOOL=ON ${{ matrix.CMAKE_OPTIONS }}
         shell: bash
 
+  # use_cuda:=true of the launch files of the dnn nodes of ROS 1 (ROS One, noble): the node runs in a docker image of
+  # opencv_apps of ROS One (scripts/run_in_docker), here an image of the opencv_apps built on the runner, without the
+  # GPUs and CUDA of the runner (OPENCV_APPS_DOCKER_GPUS=), and the nodes on the runner receive its results
+  ros1-use-cuda:
+    runs-on: ubuntu-24.04
+    env:
+      DEBIAN_FRONTEND : noninteractive
+    steps:
+      - name: Chcekout Source
+        uses: actions/checkout@v4
+      - name: Setup ROS One
+        run: |
+          set -x
+          sudo curl -sSL https://ros.packages.techfak.net/gpg.key -o /etc/apt/keyrings/ros-one-keyring.gpg
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/ros-one-keyring.gpg] https://ros.packages.techfak.net noble main" | sudo tee /etc/apt/sources.list.d/ros1.list
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y python3-rosdep ros-one-catkin python3-catkin-tools ros-one-rosbash
+          sudo rosdep init
+          echo "yaml https://ros.packages.techfak.net/ros-one.yaml ubuntu" | sudo tee /etc/ros/rosdep/sources.list.d/1-ros-one.list
+          rosdep update
+          # the workspace at /ws, the same path as in the image
+          sudo mkdir -p /ws/src
+          sudo chown -R $(id -u):$(id -g) /ws
+          ln -s $GITHUB_WORKSPACE /ws/src/opencv_apps
+          source /opt/ros/one/setup.bash
+          rosdep install -qq -r -y --from-paths /ws/src --ignore-src || echo "OK"
+        shell: bash
+      - name: Compile Packages
+        run: |
+          source /opt/ros/one/setup.bash
+          set -x
+          cd /ws
+          catkin config --install --install-space /ws/install --extend /opt/ros/one
+          catkin build --no-status opencv_apps --cmake-args -DCATKIN_ENABLE_TESTING=OFF -DCMAKE_BUILD_TYPE=Release
+        shell: bash
+      - name: Check the targets of docker/cuda/Dockerfile (published by docker.yml on the push to indigo)
+        run: |
+          set -x
+          for target in ros1 ros2; do
+            docker buildx build --check -f docker/cuda/Dockerfile --target $target .
+            docker buildx build --check -f docker/cuda/Dockerfile --target $target --build-arg OPENCV_VERSION=5.1.0 .
+          done
+        shell: bash
+      - name: Build the image of the opencv_apps of the runner
+        run: |
+          set -x
+          cat > /ws/Dockerfile <<'EOF'
+          FROM ubuntu:noble
+          ENV DEBIAN_FRONTEND=noninteractive
+          # the runtime dependencies of opencv_apps
+          RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
+              && curl -sSL https://ros.packages.techfak.net/gpg.key -o /etc/apt/keyrings/ros-one-keyring.gpg \
+              && echo "deb [signed-by=/etc/apt/keyrings/ros-one-keyring.gpg] https://ros.packages.techfak.net noble main" > /etc/apt/sources.list.d/ros1.list \
+              && apt-get update && apt-get install -y --no-install-recommends ros-one-opencv-apps \
+              && rm -rf /var/lib/apt/lists/*
+          COPY install /ws/install
+          EOF
+          docker build -t opencv_apps:ros1-ci /ws
+        shell: bash
+      - name: Run a node by run_in_docker with ROS_HOME and ROS_LOG_DIR on the mounts of run_in_docker
+        run: |
+          set -x
+          export OPENCV_APPS_DOCKER_GPUS=
+          # ~/.ros and /tmp are mounted by run_in_docker, and ROS_HOME and ROS_LOG_DIR on them (or on each other) must
+          # not be mounted again ("Duplicate mount point" of docker); without a master the node waits until timeout (124)
+          for environment in "ROS_HOME=$HOME/.ros/" "ROS_LOG_DIR=/tmp/ros_log" "ROS_HOME=$HOME/ros_home ROS_LOG_DIR=$HOME/ros_home/"; do
+            rc=0
+            env $environment timeout 20 /ws/install/share/opencv_apps/scripts/run_in_docker opencv_apps:ros1-ci dnn_object_detection || rc=$?
+            test $rc -eq 124
+          done
+        shell: bash
+      - name: Check that run_in_docker gives ROS_HOME and ROS_LOG_DIR to the container, whether they are symlinks or not
+        run: |
+          set -x
+          export OPENCV_APPS_DOCKER_GPUS=
+          # docker of run_in_docker: with the options of run_in_docker, the container writes in $ROS_HOME and
+          # $ROS_LOG_DIR instead of running the node
+          real_docker=$(command -v docker)
+          mkdir -p $HOME/docker_check
+          cat > $HOME/docker_check/docker <<EOF
+          #!/bin/bash
+          [ "\$1" = run ] || exec $real_docker "\$@"
+          args=()
+          for a in "\$@"; do [ "\$a" = opencv_apps:ros1-ci ] && break; args+=("\$a"); done
+          exec $real_docker "\${args[@]}" opencv_apps:ros1-ci bash -c 'touch "\$ROS_HOME/check" "\$ROS_LOG_DIR/check"'
+          EOF
+          chmod +x $HOME/docker_check/docker
+          d=$HOME/mount_check
+          mkdir -p $d/1/log $d/2 $d/3 $d/5 $d/6 $d/7/home $d/8b $d/9 $d/10b/log
+          ln -sfn $d/1 $HOME/link1
+          ln -sfn $d/1/log $HOME/.ros/link1_log
+          ln -sfn $d/2 $HOME/.ros/link2
+          ln -sfn $d/3 /tmp/link3
+          ln -sfn $d/6 $HOME/link6
+          ln -sfn $d/7 $HOME/link7
+          ln -sfn $d/7/home $HOME/.ros/link7_home
+          ln -sfn $d/8b $d/8a
+          ln -sfn $d/8a $HOME/.ros/link8
+          ln -sfn ../mount_check/9 $HOME/.ros/link9
+          ln -sfn $d/10b $d/10a
+          ln -sfn $d/10a/log $HOME/.ros/link10_log
+          ln -sfn 10a $d/10rel
+          # ROS_HOME and ROS_LOG_DIR: a symlink out of the mounts with one in ~/.ros to a directory in its target, a
+          # symlink in ~/.ros and a directory in it, a symlink in /tmp, the same directory, ~/.ros itself, a directory
+          # in a symlink, a symlink in ~/.ros to a directory in the target of the other, a chain of symlinks with a
+          # relative one, and a relative symlink to a chain of them
+          for environment in "ROS_HOME=$HOME/link1 ROS_LOG_DIR=$HOME/.ros/link1_log" \
+              "ROS_HOME=$HOME/.ros/link2 ROS_LOG_DIR=$HOME/.ros/link2/log" \
+              "ROS_HOME=/tmp/link3 ROS_LOG_DIR=/tmp/log3" \
+              "ROS_HOME=$d/5 ROS_LOG_DIR=$d/5/" \
+              "ROS_HOME=$HOME/.ros ROS_LOG_DIR=$HOME/.ros/log" \
+              "ROS_HOME=$HOME/link6 ROS_LOG_DIR=$HOME/link6/log" \
+              "ROS_LOG_DIR=$HOME/link7 ROS_HOME=$HOME/.ros/link7_home" \
+              "ROS_HOME=$HOME/.ros/link8 ROS_LOG_DIR=$HOME/.ros/link9" \
+              "ROS_HOME=$d/10rel ROS_LOG_DIR=$HOME/.ros/link10_log"; do
+            env $environment PATH=$HOME/docker_check:$PATH /ws/install/share/opencv_apps/scripts/run_in_docker \
+              opencv_apps:ros1-ci dnn_object_detection
+            # written on the host, in the directories of the variables
+            env $environment bash -c 'test -f "$(realpath "$ROS_HOME")/check" && test -f "$(realpath "$ROS_LOG_DIR")/check" && rm -f "$ROS_HOME/check" "$ROS_LOG_DIR/check"'
+          done
+        shell: bash
+      - name: Run dnn_object_detection with use_cuda:=true
+        run: |
+          source /ws/install/setup.bash
+          set -x
+          # no GPU on the runner
+          export OPENCV_APPS_DOCKER_GPUS=
+          # ROS_HOME (where the node saves the models) by a symlink out of ~/.ros and /tmp, whose path must be the same
+          # in the container
+          mkdir -p $HOME/ros_home_real
+          ln -sfn $HOME/ros_home_real $HOME/ros_home_link
+          export ROS_HOME=$HOME/ros_home_link
+          roscore &
+          sleep 5
+          rosrun image_publisher image_publisher /ws/src/opencv_apps/test/face_detector_withface_test_diamondback.mp4 __name:=camera _publish_rate:=10 &
+          roslaunch opencv_apps dnn_object_detection.launch image:=camera/image_raw debug_view:=false use_cuda:=true cuda_image:=opencv_apps:ros1-ci &
+          launch_pid=$!
+          # the node runs in the image
+          for i in $(seq 60); do [ -n "$(docker ps -q --filter ancestor=opencv_apps:ros1-ci)" ] && break; sleep 1; done
+          docker ps
+          ps -ef | grep -v grep | grep dnn_object_detection || true
+          test -n "$(docker ps -q --filter ancestor=opencv_apps:ros1-ci)"
+          # and the nodes on the runner receive its results (the model is downloaded at the first run)
+          timeout 600 rostopic echo -n 1 /dnn_object_detection/detections/header
+          rosparam get /dnn_object_detection/backend
+          # the model is saved in ROS_HOME of the host
+          ls -lR $HOME/ros_home_real || true
+          test -n "$(find $HOME/ros_home_real/opencv_apps -name "*.onnx")"
+          # ROS_HOME by a symlink in ~/.ros (mounted by run_in_docker) to a directory out of the mounts, whose target must
+          # be in the container too
+          kill -INT $launch_pid; wait $launch_pid || true
+          mkdir -p $HOME/ros_home_nested_real
+          ln -sfn $HOME/ros_home_nested_real $HOME/.ros/nested_link
+          export ROS_HOME=$HOME/.ros/nested_link
+          roslaunch opencv_apps dnn_object_detection.launch image:=camera/image_raw debug_view:=false use_cuda:=true cuda_image:=opencv_apps:ros1-ci &
+          timeout 600 rostopic echo -n 1 /dnn_object_detection/detections/header
+          ls -lR $HOME/ros_home_nested_real || true
+          test -n "$(find $HOME/ros_home_nested_real/opencv_apps -name "*.onnx")"
+        shell: bash
+
   ros2:
     runs-on: ubuntu-latest
     name: ros2 (${{ matrix.ROS_DISTRO }})
