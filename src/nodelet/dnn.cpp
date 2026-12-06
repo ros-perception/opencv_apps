@@ -235,6 +235,15 @@ bool dnnBackend(const std::string& name, int& backend, int& target, const rclcpp
   std::string selected = name;
   if (name == "auto")
     selected = have_cuda ? "cuda" : "cpu";
+  else if ((name == "cuda" || name == "cuda_fp16") && !have_cuda)
+  {
+    // e.g. the OpenCV of the distributions, which has no CUDA: the node runs on the CPU rather than publishing nothing
+    RCLCPP_WARN(logger,
+                "OpenCV %s is not built with CUDA, or no CUDA device is found, for backend %s: runs on the CPU instead "
+                "(use_cuda:=true of the launch file runs the node in the docker image of OpenCV with CUDA)",
+                CV_VERSION, name.c_str());
+    selected = "cpu";
+  }
 
   if (selected == "cpu")
   {
@@ -253,11 +262,6 @@ bool dnnBackend(const std::string& name, int& backend, int& target, const rclcpp
   }
   else if (selected == "cuda" || selected == "cuda_fp16")
   {
-    if (!have_cuda)
-    {
-      RCLCPP_ERROR(logger, "OpenCV is not built with CUDA, or no CUDA device is found, for backend %s", name.c_str());
-      return false;
-    }
     backend = cv::dnn::DNN_BACKEND_CUDA;
     target = (selected == "cuda") ? cv::dnn::DNN_TARGET_CUDA : cv::dnn::DNN_TARGET_CUDA_FP16;
   }

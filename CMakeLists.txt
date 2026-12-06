@@ -362,7 +362,7 @@ if(BUILD_TESTING)
   if(NOT OPENCV_HAVE_DNN OR NOT CURL_FOUND)
     list(REMOVE_ITEM _launch_tests test/ros2/test_dnn_face_detection.py test/ros2/test_dnn_face_recognition.py
       test/ros2/test_dnn_object_detection.py test/ros2/test_dnn_object_detection_nanodet.py
-      test/ros2/test_dnn_object_detection_yolov8.py
+      test/ros2/test_dnn_object_detection_yolov8.py test/ros2/test_dnn_backend_cuda_fallback.py
       test/ros2/test_dnn_text_detection.py
       test/ros2/test_dnn_semantic_segmentation.py test/ros2/test_dnn_depth_estimation.py
       test/ros2/test_dnn_image_classification.py test/ros2/test_dnn_facial_expression_recognition.py)
@@ -958,7 +958,8 @@ if(tf2_ros_FOUND AND nav_msgs_FOUND)
   include_directories(${tf2_ros_INCLUDE_DIRS} ${nav_msgs_INCLUDE_DIRS})
   opencv_apps_add_nodelet(laser_odometry src/nodelet/laser_odometry_nodelet.cpp)
   set(OPENCV_APPS_HAVE_ODOMETRY TRUE)
-  if(TARGET opencv_rgbd)
+  # cv::rgbd::RgbdOdometry of opencv_contrib is cv::Odometry of the 3d module in OpenCV 5
+  if(TARGET opencv_rgbd AND OpenCV_VERSION VERSION_LESS "5.0")
     opencv_apps_add_nodelet(rgbd_odometry src/nodelet/rgbd_odometry_nodelet.cpp)
     set(OPENCV_HAVE_RGBD TRUE)
   endif()

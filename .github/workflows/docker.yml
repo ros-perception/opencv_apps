@@ -1,8 +1,11 @@
-# Build the docker images of OpenCV with CUDA and opencv_apps (docker/cuda, docker/opencv5-cuda), for use_cuda:=true of
-# the launch files of the dnn nodes, and publish them on the GitHub Container Registry as
-# ghcr.io/<owner>/opencv_apps:cuda and :opencv5-cuda (and :cuda-<commit>, :opencv5-cuda-<commit>) on the push to indigo.
-# The layers of OpenCV are cached in the registry (:cuda-cache, :opencv5-cuda-cache), so a push rebuilds only opencv_apps;
-# the first build of OpenCV with CUDA takes hours on the runner.
+# Build the docker images of OpenCV with CUDA and opencv_apps (the targets ros2 and ros1 of docker/cuda/Dockerfile, of
+# OpenCV 4.12 and 5.1), for use_cuda:=true of the launch files of the dnn nodes, and publish them on the GitHub Container
+# Registry as ghcr.io/<owner>/opencv_apps:cuda-ros2, :cuda-ros1, :opencv5-cuda-ros2 and :opencv5-cuda-ros1 (and
+# :cuda-ros2-<commit>, ...) on the push to indigo; :cuda and :opencv5-cuda, the names of the images of ROS 2 before
+# the images of ROS 1, are kept as the aliases of :cuda-ros2 and :opencv5-cuda-ros2. The layers are cached in the
+# registry (:<tag>-cache), and the images of ROS 1 and ROS 2 of the same OpenCV and base image also use the cache of
+# each other (the stage opencv), so a push rebuilds only opencv_apps; the first build of OpenCV with CUDA takes hours
+# on the runner.
 name: docker
 
 on:
@@ -26,10 +29,26 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - tag: cuda
-            dockerfile: docker/cuda/Dockerfile
-          - tag: opencv5-cuda
-            dockerfile: docker/opencv5-cuda/Dockerfile
+          - tag: cuda-ros2
+            target: ros2
+            alias: cuda
+            shared_cache: cuda-ros1
+          - tag: cuda-ros1
+            target: ros1
+            shared_cache: cuda-ros2
+          - tag: opencv5-cuda-ros2
+            target: ros2
+            alias: opencv5-cuda
+            build-args: |
+              OPENCV_VERSION=5.1.0
+              BASE_IMAGE=nvidia/cuda:13.3.1-cudnn-devel-ubuntu26.04
+              ROS_DISTRO=lyrical
+              VISION_OPENCV_REPOSITORY=https://github.com/jmackay2/vision_opencv.git
+              VISION_OPENCV_VERSION=8a580688370ff308fd059af529916f053fe423d1
+          - tag: opencv5-cuda-ros1
+            target: ros1
+            build-args: |
+              OPENCV_VERSION=5.1.0
     steps:
       - name: Free the disk of the runner for the images of CUDA
         run: |
@@ -49,13 +68,19 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: .
-          file: ${{ matrix.dockerfile }}
+          file: docker/cuda/Dockerfile
+          target: ${{ matrix.target }}
+          build-args: ${{ matrix.build-args }}
           push: true
           tags: |
             ${{ steps.image.outputs.name }}:${{ matrix.tag }}
             ${{ steps.image.outputs.name }}:${{ matrix.tag }}-${{ github.sha }}
+            ${{ matrix.alias && format('{0}:{1}', steps.image.outputs.name, matrix.alias) || '' }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.description=opencv_apps with OpenCV built with CUDA (${{ matrix.tag }})
-          cache-from: type=registry,ref=${{ steps.image.outputs.name }}:${{ matrix.tag }}-cache
+          # and the cache of the image of the other ROS of the same OpenCV, whose stage opencv is the same
+          cache-from: |
+            type=registry,ref=${{ steps.image.outputs.name }}:${{ matrix.tag }}-cache
+            ${{ matrix.shared_cache && format('type=registry,ref={0}:{1}-cache', steps.image.outputs.name, matrix.shared_cache) || '' }}
           cache-to: type=registry,ref=${{ steps.image.outputs.name }}:${{ matrix.tag }}-cache,mode=max

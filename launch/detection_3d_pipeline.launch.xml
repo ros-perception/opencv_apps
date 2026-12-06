@@ -12,7 +12,7 @@
   <arg name="rviz_points" default="" description="The point cloud shown in rviz2, e.g. /camera/camera/depth/color/points of realsense2_camera, or empty" />
   <arg name="fixed_frame" default="camera_link" description="The fixed frame of rviz2, e.g. camera_link of the camera" />
   <arg name="use_cuda" default="false" description="Run dnn_depth_estimation in the docker image of OpenCV with CUDA" />
-  <arg name="cuda_image" default="ghcr.io/ros-perception/opencv_apps:cuda" description="The docker image of use_cuda" />
+  <arg name="cuda_image" default="ghcr.io/ros-perception/opencv_apps:cuda-ros2" description="The docker image of use_cuda" />
 
   <let name="depth_estimation" value="$(eval '&quot;$(var depth)&quot; == &quot;&quot;')" />
   <!-- the topics of the nodes of this file are relative, in the namespace of the launch file (e.g. of a group with

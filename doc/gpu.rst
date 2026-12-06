@@ -1,8 +1,8 @@
 Running the dnn nodes on the GPU
 ================================
 
-The OpenCV of the distributions has no CUDA, so the launch files of the dnn nodes (``dnn_*.launch.xml``, ROS 2) run
-the node in a docker image of OpenCV with CUDA with ``use_cuda:=true``. ``scripts/run_in_docker`` runs it with the GPUs,
+The OpenCV of the distributions has no CUDA, so the launch files of the dnn nodes (``dnn_*.launch.xml`` of ROS 2,
+``dnn_*.launch`` of ROS 1) run the node in a docker image of OpenCV with CUDA with ``use_cuda:=true``. ``scripts/run_in_docker`` runs it with the GPUs,
 the network and the shared memory of the host, so the other nodes on the host communicate with it as usual. The
 images are on the GitHub Container Registry and pulled at the first use (about 10 GB); the host needs the NVIDIA
 driver and the NVIDIA Container Toolkit.
@@ -13,7 +13,11 @@ driver and the NVIDIA Container Toolkit.
    ros2 launch opencv_apps dnn_object_detection.launch.xml image:=/camera/image_raw use_cuda:=true
    # OpenCV 5.1 with CUDA 13.3
    ros2 launch opencv_apps dnn_object_detection.launch.xml image:=/camera/image_raw use_cuda:=true \
-     cuda_image:=ghcr.io/ros-perception/opencv_apps:opencv5-cuda
+     cuda_image:=ghcr.io/ros-perception/opencv_apps:opencv5-cuda-ros2
+   # ROS 1 (ROS One on Ubuntu 24.04): OpenCV 4.12 with CUDA 12.8 (the default of cuda_image of ROS 1)
+   roslaunch opencv_apps dnn_object_detection.launch image:=/camera/image_raw use_cuda:=true
+   # ROS 1: OpenCV 5.1 with CUDA 12.8 (the default of cuda_image of dnn_inpainting.launch, as LaMa needs OpenCV 5)
+   roslaunch opencv_apps dnn_inpainting.launch image:=/camera/image_raw use_cuda:=true
 
 .. list-table::
    :header-rows: 1
@@ -22,18 +26,33 @@ driver and the NVIDIA Container Toolkit.
      - OpenCV
      - ROS
      - Dockerfile
-   * - ``ghcr.io/ros-perception/opencv_apps:cuda`` (default)
+   * - ``ghcr.io/ros-perception/opencv_apps:cuda-ros2`` (default)
      - 4.12, CUDA 12.8, cuDNN
      - jazzy
-     - ``docker/cuda/Dockerfile``
-   * - ``ghcr.io/ros-perception/opencv_apps:opencv5-cuda``
+     - ``--target ros2``
+   * - ``ghcr.io/ros-perception/opencv_apps:opencv5-cuda-ros2``
      - 5.1, CUDA 13.3
      - lyrical
-     - ``docker/opencv5-cuda/Dockerfile``
+     - ``--target ros2`` (``OPENCV_VERSION``, ``BASE_IMAGE``, ``ROS_DISTRO`` and ``VISION_OPENCV_*``, see the
+       Dockerfile)
+   * - ``ghcr.io/ros-perception/opencv_apps:cuda-ros1`` (default of ROS 1)
+     - 4.12, CUDA 12.8, cuDNN
+     - ROS One (ROS 1)
+     - ``--target ros1``
+   * - ``ghcr.io/ros-perception/opencv_apps:opencv5-cuda-ros1`` (default of ``dnn_inpainting.launch``)
+     - 5.1, CUDA 12.8, cuDNN
+     - ROS One (ROS 1)
+     - ``--target ros1 --build-arg OPENCV_VERSION=5.1.0``
 
-The images can also be built in opencv_apps, e.g. ``docker build -f docker/cuda/Dockerfile --build-arg
-CUDA_ARCH_BIN=8.9 -t opencv_apps:cuda .`` (``CUDA_ARCH_BIN`` of your GPU, about an hour), and given by
-``cuda_image:=opencv_apps:cuda``.
+All of them are built from ``docker/cuda/Dockerfile``, whose stage ``opencv`` builds OpenCV and the targets ``ros2``
+and ``ros1`` build opencv_apps; ``:cuda`` and ``:opencv5-cuda`` are the former names of ``:cuda-ros2`` and
+``:opencv5-cuda-ros2``, and still published. The images can also be built in opencv_apps, e.g. ``docker build -f
+docker/cuda/Dockerfile --target ros2 --build-arg CUDA_ARCH_BIN=8.9 -t opencv_apps:cuda-ros2 .`` (``CUDA_ARCH_BIN``
+of your GPU, about an hour), and given by ``cuda_image:=opencv_apps:cuda-ros2``.
+
+``backend:=cuda`` (or ``cuda_fp16``) without ``use_cuda`` runs on the CPU with a warning, when the OpenCV has no CUDA
+(e.g. the OpenCV of the distributions) or no CUDA device is found. ``OPENCV_APPS_DOCKER_GPUS=`` (empty) runs the node
+in the image without the GPUs, e.g. on a host without the NVIDIA Container Toolkit.
 
 The new dnn engine of OpenCV 5.1 runs a model on CUDA only if all its layers have CUDA, otherwise the whole model on
 the CPU (it logs "has no CUDA exec; running the whole graph on CPU"), e.g. YOLOX-S runs on the CPU there; its CPU is

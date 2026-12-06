@@ -32,25 +32,41 @@ roslaunch opencv_apps face_detection.launch image:=camera/image_raw use_opencv4:
 **Documentation: https://ros-perception.github.io/opencv_apps/** (the topics, the parameters and the usage of the
 nodes)
 
-## Run the dnn nodes on the GPU (CUDA, ROS 2)
+## Run the dnn nodes on the GPU (CUDA)
 
-The OpenCV of the distributions has no CUDA, so the launch files of the dnn nodes (`dnn_*.launch.xml`) run the node
-in a docker image of OpenCV with CUDA with `use_cuda:=true` (by `scripts/run_in_docker`, with the GPUs, the network
+The OpenCV of the distributions has no CUDA, so the launch files of the dnn nodes (`dnn_*.launch.xml` of ROS 2,
+`dnn_*.launch` of ROS 1) run the node in a docker image of OpenCV with CUDA with `use_cuda:=true` (by `scripts/run_in_docker`, with the GPUs, the network
 and the shared memory of the host, so the other nodes on the host communicate with it as usual). The images are on
 the GitHub Container Registry, and pulled at the first use (about 10 GB); the host needs the NVIDIA driver and the
 NVIDIA Container Toolkit:
 
 ```bash
-# OpenCV 4.12 with CUDA 12.8 (ghcr.io/ros-perception/opencv_apps:cuda, the default of cuda_image)
+# OpenCV 4.12 with CUDA 12.8 (ghcr.io/ros-perception/opencv_apps:cuda-ros2, the default of cuda_image)
 ros2 launch opencv_apps dnn_object_detection.launch.xml image:=/camera/image_raw use_cuda:=true
 # OpenCV 5.1 with CUDA 13.3; its new engine runs a model on CUDA only if all its layers have CUDA, otherwise on the
 # CPU (e.g. YOLOX-S, YuNet and SFace of opencv_zoo with OpenCV 5.1)
 ros2 launch opencv_apps dnn_object_detection.launch.xml image:=/camera/image_raw use_cuda:=true \
-  cuda_image:=ghcr.io/ros-perception/opencv_apps:opencv5-cuda
+  cuda_image:=ghcr.io/ros-perception/opencv_apps:opencv5-cuda-ros2
 # or build the image (about an hour), in opencv_apps, with CUDA_ARCH_BIN of your GPU, e.g. 8.9 of RTX 40 series
-docker build -f docker/cuda/Dockerfile --build-arg CUDA_ARCH_BIN=8.9 -t opencv_apps:cuda .
-ros2 launch opencv_apps dnn_object_detection.launch.xml image:=/camera/image_raw use_cuda:=true cuda_image:=opencv_apps:cuda
+docker build -f docker/cuda/Dockerfile --target ros2 --build-arg CUDA_ARCH_BIN=8.9 -t opencv_apps:cuda-ros2 .
+ros2 launch opencv_apps dnn_object_detection.launch.xml image:=/camera/image_raw use_cuda:=true cuda_image:=opencv_apps:cuda-ros2
 ```
+
+ROS 1 (ROS One on Ubuntu 24.04) runs the node in the image of ROS One (the target `ros1` of
+`docker/cuda/Dockerfile`), with the master and `ROS_MASTER_URI` of the host:
+
+```bash
+# OpenCV 4.12 with CUDA 12.8 and ROS One (ghcr.io/ros-perception/opencv_apps:cuda-ros1, the default of cuda_image)
+roslaunch opencv_apps dnn_object_detection.launch image:=/camera/color/image_raw use_cuda:=true
+# OpenCV 5.1 with CUDA 12.8 and ROS One (ghcr.io/ros-perception/opencv_apps:opencv5-cuda-ros1, the default of
+# cuda_image of dnn_inpainting.launch, as LaMa needs OpenCV 5)
+roslaunch opencv_apps dnn_inpainting.launch image:=/camera/color/image_raw use_cuda:=true
+# or build the image (about an hour), in opencv_apps
+docker build -f docker/cuda/Dockerfile --target ros1 --build-arg CUDA_ARCH_BIN=8.9 -t opencv_apps:cuda-ros1 .
+roslaunch opencv_apps dnn_object_detection.launch image:=/camera/color/image_raw use_cuda:=true cuda_image:=opencv_apps:cuda-ros1
+```
+
+Without `use_cuda`, `backend:=cuda` runs on the CPU with a warning, as the OpenCV of the host has no CUDA.
 
 The rates of all the models on the CPU and in both images are in [the documentation](https://ros-perception.github.io/opencv_apps/gpu.html). The rate of `~/detections` of dnn_object_detection (YOLOX-S, 640x640) for the images of 640x480 at 100 Hz, on AMD
 Ryzen 9 7950X (16 cores) and NVIDIA GeForce RTX 4090:
@@ -58,9 +74,9 @@ Ryzen 9 7950X (16 cores) and NVIDIA GeForce RTX 4090:
 | | OpenCV | backend | Hz |
 |---|---|---|---|
 | ROS 2 jazzy (apt) | 4.6 | CPU | 13.3 |
-| `opencv_apps:cuda` | 4.12 | CUDA | 55.0 |
-| `opencv_apps:cuda` | 4.12 | CPU (`backend:=cpu`) | 13.4 |
-| `opencv_apps:opencv5-cuda` | 5.1 | CPU (falls back from CUDA) | 36.0 |
+| `opencv_apps:cuda-ros2` | 4.12 | CUDA | 55.0 |
+| `opencv_apps:cuda-ros2` | 4.12 | CPU (`backend:=cpu`) | 13.4 |
+| `opencv_apps:opencv5-cuda-ros2` | 5.1 | CPU (falls back from CUDA) | 36.0 |
 
 ## What opencv_apps can do
 
