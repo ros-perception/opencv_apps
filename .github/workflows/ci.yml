@@ -389,3 +389,47 @@ jobs:
             '. /opt/ros/lyrical/setup.sh && . install/setup.sh && colcon build --packages-select opencv_apps \
              --event-handlers console_cohesion+ --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
              -DOpenCV_DIR=/opt/opencv/lib/cmake/opencv5'
+      - name: Test rgbd_odometry with OpenCV 5
+        run: |
+          # the test dependencies of test_rgbd_odometry in the image of OpenCV 5 (python3-opencv of Ubuntu, for
+          # test/publish_rgbd.py only), and the test must have run (not skipped by CMakeLists.txt); the shared memory of
+          # Fast DDS for the images (test/ros2/fastdds.xml), 64 MB by default of docker
+          docker run --rm --shm-size=512m -v $PWD:/ws/src/opencv_apps:ro opencv_apps_opencv5 bash -c \
+            'set -ex
+             apt-get update -qq
+             apt-get install -y -qq --no-install-recommends ros-lyrical-launch-testing-ament-cmake ros-lyrical-launch-ros \
+               ros-lyrical-rosidl-runtime-py ros-lyrical-tf2-msgs python3-opencv > /dev/null
+             . /opt/ros/lyrical/setup.sh && . install/setup.sh
+             colcon build --packages-select opencv_apps --event-handlers console_cohesion+ --cmake-args \
+               -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DOpenCV_DIR=/opt/opencv/lib/cmake/opencv5
+             colcon test --packages-select opencv_apps --event-handlers console_cohesion+ \
+               --ctest-args -R "^test_rgbd_odometry$"
+             colcon test-result --verbose
+             test -f build/opencv_apps/test_results/opencv_apps/test_rgbd_odometry.xunit.xml'
+  opencv5-ros1:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Chcekout Source
+        uses: actions/checkout@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Build the image of OpenCV 5 and ROS One
+        uses: docker/build-push-action@v6
+        with:
+          context: docker/opencv5
+          target: ros1
+          build-args: BASE_IMAGE=ubuntu:24.04
+          tags: opencv_apps_opencv5_ros1
+          load: true
+          cache-from: type=gha,scope=opencv5-ros1
+          cache-to: type=gha,mode=max,scope=opencv5-ros1
+      - name: Compile opencv_apps of ROS 1 with OpenCV 5, and test rgbd_odometry
+        run: |
+          # rgbd_odometry must be built, and test-rgbd_odometry.test (the odometry published) must pass
+          docker run --rm -v $PWD:/ws/src/opencv_apps:ro opencv_apps_opencv5_ros1 bash -c \
+            'set -ex
+             . /opt/ros/one/setup.sh
+             catkin build --no-status opencv_apps
+             . devel/setup.sh
+             test -x devel/lib/opencv_apps/rgbd_odometry
+             rostest opencv_apps test-rgbd_odometry.test gui:=false'
