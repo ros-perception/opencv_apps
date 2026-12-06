@@ -6560,8 +6560,18 @@
     "type": "string"
    },
    {
+    "default": 0.0,
+    "description": "The depth image divided by this is in m, e.g. 1 for 32FC1 in m, 1000 for 16UC1 in mm, 5000 for the PNG of TUM RGB-D; 0 for 16UC1 in mm and 32FC1 in m, with which cv::Odometry of OpenCV 5 rescales the whole depth by 1/5000 when any depth is beyond 10 (m), e.g. of a far wall. With OpenCV 5, set it not to: the depths out of min_depth and max_depth are then not used, and the depth is scaled when max_depth is beyond 10.",
+    "name": "depth_factor",
+    "range": [
+     0.0,
+     100000.0
+    ],
+    "type": "double"
+   },
+   {
     "default": 0.1,
-    "description": "The images are registered to the keyframe until the camera turns this angle (rad) from it.",
+    "description": "The images are registered to the keyframe until the camera turns this angle (rad) from it (with OpenCV 5, each image to the previous one).",
     "name": "keyframe_angle",
     "range": [
      0.0,
@@ -6571,7 +6581,7 @@
    },
    {
     "default": 0.1,
-    "description": "The images are registered to the keyframe until the camera moves this distance (m) from it.",
+    "description": "The images are registered to the keyframe until the camera moves this distance (m) from it (with OpenCV 5, each image to the previous one).",
     "name": "keyframe_distance",
     "range": [
      0.0,
@@ -6627,7 +6637,7 @@
    },
    {
     "default": "rgbd_icp",
-    "description": "Method of the odometry: rgbd (the photometric error of the image, cv::rgbd::RgbdOdometry), icp (the geometric error of the depth, cv::rgbd::ICPOdometry) or rgbd_icp (both, cv::rgbd::RgbdICPOdometry)",
+    "description": "Method of the odometry: rgbd (the photometric error of the image, cv::rgbd::RgbdOdometry), icp (the geometric error of the depth, cv::rgbd::ICPOdometry) or rgbd_icp (both, cv::rgbd::RgbdICPOdometry); with OpenCV 5, cv::Odometry of RGB, DEPTH or RGB_DEPTH",
     "name": "method",
     "type": "string"
    },

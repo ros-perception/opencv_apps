@@ -138,16 +138,21 @@ See also the :ref:`common parameters <common-parameters>`.
      - ""
      - no, restart the node
      - Frame of the robot, whose TF to the sensor is given (e.g. base_link, base_footprint), or empty for the frame of the sensor
+   * - ``depth_factor``
+     - double
+     - 0.0 (0 - 100000)
+     - no, restart the node
+     - The depth image divided by this is in m, e.g. 1 for 32FC1 in m, 1000 for 16UC1 in mm, 5000 for the PNG of TUM RGB-D; 0 for 16UC1 in mm and 32FC1 in m, with which cv::Odometry of OpenCV 5 rescales the whole depth by 1/5000 when any depth is beyond 10 (m), e.g. of a far wall. With OpenCV 5, set it not to: the depths out of min_depth and max_depth are then not used, and the depth is scaled when max_depth is beyond 10.
    * - ``keyframe_angle``
      - double
      - 0.1 (0 - 3.2)
      - yes
-     - The images are registered to the keyframe until the camera turns this angle (rad) from it.
+     - The images are registered to the keyframe until the camera turns this angle (rad) from it (with OpenCV 5, each image to the previous one).
    * - ``keyframe_distance``
      - double
      - 0.1 (0 - 10)
      - yes
-     - The images are registered to the keyframe until the camera moves this distance (m) from it.
+     - The images are registered to the keyframe until the camera moves this distance (m) from it (with OpenCV 5, each image to the previous one).
    * - ``map_period``
      - double
      - 1.0 (0 - 3600)
@@ -172,7 +177,7 @@ See also the :ref:`common parameters <common-parameters>`.
      - string
      - "rgbd_icp"
      - yes
-     - Method of the odometry: rgbd (the photometric error of the image, cv::rgbd::RgbdOdometry), icp (the geometric error of the depth, cv::rgbd::ICPOdometry) or rgbd_icp (both, cv::rgbd::RgbdICPOdometry)
+     - Method of the odometry: rgbd (the photometric error of the image, cv::rgbd::RgbdOdometry), icp (the geometric error of the depth, cv::rgbd::ICPOdometry) or rgbd_icp (both, cv::rgbd::RgbdICPOdometry); with OpenCV 5, cv::Odometry of RGB, DEPTH or RGB_DEPTH
    * - ``min_depth``
      - double
      - 0.3 (0 - 100)
