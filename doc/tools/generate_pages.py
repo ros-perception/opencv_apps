@@ -304,10 +304,11 @@ OPENCV_REQUIREMENTS = {
     'dnn_interactive_segmentation': ('4.10', 'OpenCV 4.10 or later, which reads EfficientSAM'),
     'dnn_inpainting': ('5.0', 'OpenCV 5.0 or later, which reads LaMa (OpenCV 4.6 - 4.12 fail to read it)'),
     'dnn_edge_detection': ('4.12', 'OpenCV 4.12 or later, which reads DexiNed (4.10 fails on DequantizeLinear)'),
+    'dnn_depth_estimation': ('4.5.4', 'OpenCV 4.5.4 or later for MiDaS, 4.10 or later for Depth Anything V2 Metric '
+                                      '(Hypersim) and 4.12 or later for Depth Anything V2 Metric (Virtual KITTI)'),
 }
 for _node in ['dnn_face_detection', 'dnn_face_recognition', 'dnn_facial_expression_recognition', 'dnn_object_detection',
-              'dnn_image_classification', 'dnn_semantic_segmentation', 'dnn_depth_estimation', 'dnn_text_detection',
-              'dnn_person_reid']:
+              'dnn_image_classification', 'dnn_semantic_segmentation', 'dnn_text_detection', 'dnn_person_reid']:
     OPENCV_REQUIREMENTS[_node] = ('4.5.4', 'OpenCV 4.5.4 or later')
 
 
