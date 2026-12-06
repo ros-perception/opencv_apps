@@ -253,12 +253,12 @@ find_package(vision_msgs REQUIRED)
 find_package(visualization_msgs REQUIRED)
 list(APPEND _nodelets detection_3d:Detection3DNodelet)
 list(APPEND _nodelet_cppfiles src/nodelet/detection_3d_nodelet.cpp)
-# the odometry of a LiDAR, and of an RGB-D camera by the rgbd module of opencv_contrib
+# the odometry of a LiDAR, and of an RGB-D camera by the rgbd module of opencv_contrib (the ptcloud module of OpenCV 5)
 find_package(nav_msgs REQUIRED)
 list(APPEND _nodelets laser_odometry:LaserOdometryNodelet)
 list(APPEND _nodelet_cppfiles src/nodelet/laser_odometry_nodelet.cpp)
-# cv::rgbd::RgbdOdometry of opencv_contrib is cv::Odometry of the 3d module in OpenCV 5
-if(TARGET opencv_rgbd AND OpenCV_VERSION VERSION_LESS "5.0")
+if((OpenCV_VERSION VERSION_LESS "5.0" AND TARGET opencv_rgbd) OR
+   (NOT OpenCV_VERSION VERSION_LESS "5.0" AND TARGET opencv_ptcloud))
   set(OPENCV_HAVE_RGBD TRUE)
   list(APPEND _nodelets rgbd_odometry:RGBDOdometryNodelet)
   list(APPEND _nodelet_cppfiles src/nodelet/rgbd_odometry_nodelet.cpp)
@@ -354,9 +354,9 @@ if(BUILD_TESTING)
     set(_have_optflow 0)
     list(REMOVE_ITEM _launch_tests test/ros2/test_simple_flow.py)
   endif()
-  # rgbd_odometry needs the rgbd module of opencv_contrib
+  # rgbd_odometry needs the rgbd module of opencv_contrib (the ptcloud module of OpenCV 5)
   if(NOT OPENCV_HAVE_RGBD)
-    list(REMOVE_ITEM _launch_tests test/ros2/test_rgbd_odometry.py)
+    list(REMOVE_ITEM _launch_tests test/ros2/test_rgbd_odometry.py test/ros2/test_rgbd_odometry_far_depth.py)
   endif()
   # the tests of the dnn nodes download the models by libcurl
   if(NOT OPENCV_HAVE_DNN OR NOT CURL_FOUND)
@@ -956,14 +956,15 @@ if(tf2_ros_FOUND AND vision_msgs_FOUND AND visualization_msgs_FOUND)
   opencv_apps_add_nodelet(detection_3d src/nodelet/detection_3d_nodelet.cpp)
   set(OPENCV_APPS_HAVE_DETECTION_3D TRUE)
 endif()
-# the odometry of a LiDAR, and of an RGB-D camera by the rgbd module of opencv_contrib, with tf2_ros and nav_msgs
+# the odometry of a LiDAR, and of an RGB-D camera by the rgbd module of opencv_contrib (the ptcloud module of OpenCV 5),
+# with tf2_ros and nav_msgs
 find_package(nav_msgs QUIET)
 if(tf2_ros_FOUND AND nav_msgs_FOUND)
   include_directories(${tf2_ros_INCLUDE_DIRS} ${nav_msgs_INCLUDE_DIRS})
   opencv_apps_add_nodelet(laser_odometry src/nodelet/laser_odometry_nodelet.cpp)
   set(OPENCV_APPS_HAVE_ODOMETRY TRUE)
-  # cv::rgbd::RgbdOdometry of opencv_contrib is cv::Odometry of the 3d module in OpenCV 5
-  if(TARGET opencv_rgbd AND OpenCV_VERSION VERSION_LESS "5.0")
+  if((OpenCV_VERSION VERSION_LESS "5.0" AND TARGET opencv_rgbd) OR
+     (NOT OpenCV_VERSION VERSION_LESS "5.0" AND TARGET opencv_ptcloud))
     opencv_apps_add_nodelet(rgbd_odometry src/nodelet/rgbd_odometry_nodelet.cpp)
     set(OPENCV_HAVE_RGBD TRUE)
   endif()

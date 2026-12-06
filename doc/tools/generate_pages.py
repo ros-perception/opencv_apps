@@ -296,7 +296,8 @@ OPENCV_REQUIREMENTS = {
     'dnn_hand_pose_estimation': ('4.9', 'OpenCV 4.9 or later, which reads the MediaPipe hand pose model'),
     'dnn_tracking': ('4.5.4', 'OpenCV 4.5.4 or later for DaSiamRPN, 4.7 or later for NanoTrack and 4.9 or later '
                               'for VitTrack'),
-    'rgbd_odometry': (None, 'the rgbd module of opencv_contrib (OpenCV 4)'),
+    'rgbd_odometry': (None, 'the rgbd module of opencv_contrib with OpenCV 4, the ptcloud module of OpenCV with '
+                            'OpenCV 5'),
     'dnn_super_resolution': ('4.12', 'OpenCV 4.12 or later, which runs the onnx models of dnn_superres (4.10 fails on '
                                      'DepthToSpace)'),
     'dnn_optical_flow': ('4.10', 'OpenCV 4.10 or later, which reads RAFT; on the CPU with OpenCV 4.x, whose CUDA backend '

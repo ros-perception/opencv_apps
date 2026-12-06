@@ -10,6 +10,7 @@
   <arg name="min_depth" default="0.3" description="Minimum valid depth (m)." />
   <arg name="max_depth" default="4.0" description="Maximum valid depth (m)." />
   <arg name="max_depth_diff" default="0.07" description="Maximum difference (m) of the depths of the corresponding points of the images." />
+  <arg name="depth_factor" default="0.0" description="The depth image divided by this is in m, e.g. 1 for 32FC1 in m, 1000 for 16UC1 in mm; 0 for 16UC1 in mm and 32FC1 in m, with which cv::Odometry of OpenCV 5 rescales the whole depth by 1/5000 when any depth is beyond 10 m (e.g. of a far wall): set it not to." />
   <arg name="queue_size" default="10" description="Queue size of the synchronized subscribers." />
   <arg name="odom_frame" default="odom" description="Frame of the odometry, the robot (base_frame) at the start." />
   <arg name="base_frame" default="" description="Frame of the robot, whose TF to the sensor is given (e.g. base_link, base_footprint), or empty for the frame of the sensor." />
@@ -28,6 +29,7 @@
     <param name="min_depth" value="$(var min_depth)" />
     <param name="max_depth" value="$(var max_depth)" />
     <param name="max_depth_diff" value="$(var max_depth_diff)" />
+    <param name="depth_factor" value="$(var depth_factor)" />
     <param name="queue_size" value="$(var queue_size)" />
     <param name="odom_frame" type="str" value="$(var odom_frame)" />
     <param name="base_frame" type="str" value="$(var base_frame)" />

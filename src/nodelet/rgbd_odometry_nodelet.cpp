@@ -33,9 +33,10 @@
  *  POSSIBILITY OF SUCH DAMAGE.
  *********************************************************************/
 
-// https://github.com/opencv/opencv_contrib/tree/4.x/modules/rgbd
+// https://github.com/opencv/opencv_contrib/tree/4.x/modules/rgbd (OpenCV 4), and the ptcloud module of OpenCV 5
 /**
- * Visual odometry of an RGB-D camera by the odometry of the rgbd module of opencv_contrib: the motion of the camera
+ * Visual odometry of an RGB-D camera by the odometry of the rgbd module of opencv_contrib (cv::Odometry of the ptcloud
+ * module in OpenCV 5, without opencv_contrib): the motion of the camera
  * between the consecutive images by the photometric error of the image (rgbd), the geometric error of the depth
  * (icp) or both (rgbd_icp), accumulated into the pose of the robot (base_frame, by the TF of the camera on it) in
  * odom_frame, published as nav_msgs/Odometry and the TF odom_frame -> base_frame, e.g. for slam_toolbox and Nav2.
@@ -44,7 +45,13 @@
 #include "opencv_apps/odometry_nodelet.h"
 
 #include <opencv2/imgproc/imgproc.hpp>
+#include <opencv2/core/version.hpp>
+// cv::rgbd::Odometry of opencv_contrib is cv::Odometry of the ptcloud module in OpenCV 5
+#if CV_VERSION_MAJOR >= 5
+#include <opencv2/ptcloud.hpp>
+#else
 #include <opencv2/rgbd.hpp>
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -90,16 +97,28 @@ class RGBDOdometryNodelet : public opencv_apps::OdometryNodelet
   double min_depth_;
   double max_depth_;
   double max_depth_diff_;
+  double depth_factor_;  // the depth image divided by it is in m, or 0 for 16UC1 in mm and 32FC1 in m
+  // the depth given to cv::Odometry of OpenCV 5 is divided by it (and multiplied by it in the motion), so that it is
+  // not beyond 10, over which cv::Odometry rescales the whole depth by itself
+  double depth_scale_;
 
   // the odometry and the state, set by the callbacks, which may run in other threads (e.g. the multithreaded nodelet
   // manager of ROS 1)
   std::mutex mutex_;
   bool need_odometry_update_;
+#if CV_VERSION_MAJOR >= 5
+  std::shared_ptr<cv::Odometry> odometry_;
+#else
   cv::Ptr<cv::rgbd::Odometry> odometry_;
+#endif
   cv::Mat camera_matrix_;
   // the keyframe, to which the images are registered until the camera moves keyframe_distance or keyframe_angle,
   // and the poses of the keyframe and of the previous image, in the frame of the camera at the first image
+#if CV_VERSION_MAJOR >= 5
+  std::shared_ptr<cv::OdometryFrame> keyframe_;
+#else
   cv::Ptr<cv::rgbd::OdometryFrame> keyframe_;
+#endif
   cv::Matx44d keyframe_pose_;
   cv::Matx44d previous_pose_;
   cv::Matx44d previous_motion_;  // for the initial guess of the constant velocity
@@ -139,9 +158,36 @@ class RGBDOdometryNodelet : public opencv_apps::OdometryNodelet
       return true;
     need_odometry_update_ = false;
     camera_matrix_ = camera_matrix.clone();
-    keyframe_.release();  // the cache of the frame depends on the odometry
+    keyframe_.reset();  // the cache of the frame depends on the odometry
     float min_depth = static_cast<float>(min_depth_), max_depth = static_cast<float>(max_depth_);
     float max_depth_diff = static_cast<float>(max_depth_diff_);
+#if CV_VERSION_MAJOR >= 5
+    // the odometry of the depth (icp), of the image (rgbd) or of both (rgbd_icp), as cv::rgbd::ICPOdometry,
+    // RgbdOdometry and RgbdICPOdometry of OpenCV 4
+    cv::OdometryType type;
+    if (method_ == "icp")
+      type = cv::OdometryType::DEPTH;
+    else if (method_ == "rgbd_icp")
+      type = cv::OdometryType::RGB_DEPTH;
+    else if (method_ == "rgbd")
+      type = cv::OdometryType::RGB;
+    else
+    {
+      RCLCPP_ERROR(get_logger(), "Unknown method %s, use rgbd, icp or rgbd_icp", method_.c_str());
+      odometry_.reset();
+      return false;
+    }
+    cv::OdometrySettings settings;
+    cv::Mat camera_matrix_32f;  // OdometrySettings takes the camera matrix of float only
+    camera_matrix_.convertTo(camera_matrix_32f, CV_32F);
+    settings.setCameraMatrix(camera_matrix_32f);
+    // with depth_factor, the depth (of the valid depths only) is not beyond 10 for cv::Odometry, see the callback
+    depth_scale_ = depth_factor_ > 0.0 && max_depth_ > 10.0 ? max_depth_ / 10.0 : 1.0;
+    settings.setMinDepth(min_depth / static_cast<float>(depth_scale_));
+    settings.setMaxDepth(max_depth / static_cast<float>(depth_scale_));
+    settings.setMaxDepthDiff(max_depth_diff / static_cast<float>(depth_scale_));
+    odometry_ = std::make_shared<cv::Odometry>(type, settings, cv::OdometryAlgoType::COMMON);
+#else
     if (method_ == "icp")
       odometry_ = cv::rgbd::ICPOdometry::create(camera_matrix_, min_depth, max_depth, max_depth_diff);
     else if (method_ == "rgbd_icp")
@@ -151,9 +197,10 @@ class RGBDOdometryNodelet : public opencv_apps::OdometryNodelet
     else
     {
       RCLCPP_ERROR(get_logger(), "Unknown method %s, use rgbd, icp or rgbd_icp", method_.c_str());
-      odometry_.release();
+      odometry_.reset();
       return false;
     }
+#endif
     return true;
   }
 
@@ -196,12 +243,14 @@ class RGBDOdometryNodelet : public opencv_apps::OdometryNodelet
                    true);
   }
 
-  // the depth image in meters
-  static cv::Mat depthInMeters(const sensor_msgs::msg::Image::ConstSharedPtr& depth_msg)
+  // the depth image in meters: divided by depth_factor, or of 16UC1 in mm or 32FC1 in m without it
+  cv::Mat depthInMeters(const sensor_msgs::msg::Image::ConstSharedPtr& depth_msg) const
   {
     cv::Mat depth = cv_bridge::toCvShare(depth_msg)->image;
     cv::Mat meters;
-    if (depth.type() == CV_16UC1)
+    if (depth_factor_ > 0.0 && depth.channels() == 1)
+      depth.convertTo(meters, CV_32FC1, 1.0 / depth_factor_);
+    else if (depth.type() == CV_16UC1)
       depth.convertTo(meters, CV_32FC1, 0.001);  // millimeters, as openni and realsense
     else if (depth.type() == CV_32FC1)
       meters = depth.clone();
@@ -259,11 +308,29 @@ class RGBDOdometryNodelet : public opencv_apps::OdometryNodelet
       // restart the odometry at the first image, or when the time goes back, e.g. a bag played in a loop
       if (restartOdometry(rclcpp::Time(header.stamp)))
       {
-        keyframe_.release();
+        keyframe_.reset();
         previous_pose_ = previous_motion_ = cv::Matx44d::eye();
       }
+#if CV_VERSION_MAJOR >= 5
+      // the frame for the odometry, as the source (the keyframe later) and as the destination. cv::Odometry of
+      // OpenCV 5 rescales the whole depth by 1/5000 when any depth is beyond 10 (prepareScaledDepth), e.g. of a far
+      // wall; with depth_factor, the depths out of min_depth and max_depth are not given, and the depth is divided by
+      // depth_scale_ when max_depth is beyond 10, so that it never does
+      cv::Mat odometry_depth = depth;
+      if (depth_factor_ > 0.0)
+      {
+        odometry_depth = depth.clone();
+        // NaN is out of the range too
+        odometry_depth.setTo(std::numeric_limits<float>::quiet_NaN(), ~((depth >= min_depth_) & (depth <= max_depth_)));
+        if (depth_scale_ != 1.0)
+          odometry_depth /= depth_scale_;
+      }
+      std::shared_ptr<cv::OdometryFrame> frame = std::make_shared<cv::OdometryFrame>(odometry_depth, gray);
+      odometry_->prepareFrame(*frame);
+#else
       cv::Ptr<cv::rgbd::OdometryFrame> frame = cv::rgbd::OdometryFrame::create(gray, depth);
       odometry_->prepareFrameCache(frame, cv::rgbd::OdometryFrame::CACHE_ALL);
+#endif
       cv::Matx44d motion = cv::Matx44d::eye();  // of the camera from the previous image to this image
       // the first image, or the first image after the odometry is recreated (its frames have the caches of it)
       if (!keyframe_)
@@ -277,11 +344,19 @@ class RGBDOdometryNodelet : public opencv_apps::OdometryNodelet
         // Rt transforms the points of the keyframe into this image, the inverse of the camera in the keyframe; the
         // initial guess of the constant velocity
         cv::Matx44d guess = previous_pose_ * previous_motion_;
-        cv::Mat rt, init(keyframe_pose_.inv() * guess);
-        init = init.inv();
+        cv::Mat rt;
         cv::Matx44d pose = guess;
-        // the result of compute(), as rt may be left even when it fails
+        // the result of compute(), as rt may be left even when it fails; cv::Odometry of OpenCV 5 takes no initial
+        // guess, which is then only the pose when the odometry fails
+#if CV_VERSION_MAJOR >= 5
+        bool registered = odometry_->compute(*keyframe_, *frame, rt);
+        if (registered && depth_scale_ != 1.0)
+          rt(cv::Rect(3, 0, 1, 3)) *= depth_scale_;  // the translation of the depth divided by depth_scale_
+#else
+        cv::Mat init(keyframe_pose_.inv() * guess);
+        init = init.inv();
         bool registered = odometry_->compute(keyframe_, frame, rt, init);
+#endif
         if (registered)
           pose = keyframe_pose_ * cv::Matx44d(rt).inv();
         else
@@ -292,9 +367,16 @@ class RGBDOdometryNodelet : public opencv_apps::OdometryNodelet
         cv::Matx44d from_keyframe = keyframe_pose_.inv() * pose;
         cv::Vec3d axis_angle;
         cv::Rodrigues(cv::Matx33d(from_keyframe.get_minor<3, 3>(0, 0)), axis_angle);
-        if (!registered ||
+        bool new_keyframe =
+            !registered ||
             cv::norm(cv::Vec3d(from_keyframe(0, 3), from_keyframe(1, 3), from_keyframe(2, 3))) > keyframe_distance_ ||
-            cv::norm(axis_angle) > keyframe_angle_)
+            cv::norm(axis_angle) > keyframe_angle_;
+#if CV_VERSION_MAJOR >= 5
+        // without the initial guess, cv::Odometry of OpenCV 5 often fails to register the image to a keyframe some
+        // images before (e.g. 0.15 m and more, at 0.05 m per image), so the keyframe is always the previous image
+        new_keyframe = true;
+#endif
+        if (new_keyframe)
         {
           keyframe_ = frame;
           keyframe_pose_ = pose;
@@ -398,6 +480,8 @@ class RGBDOdometryNodelet : public opencv_apps::OdometryNodelet
 public:
   explicit RGBDOdometryNodelet(const rclcpp::NodeOptions& options)
     : OdometryNodelet("rgbd_odometry", options)
+    , depth_factor_(0.0)
+    , depth_scale_(1.0)
     , need_odometry_update_(true)
     , keyframe_pose_(cv::Matx44d::eye())
     , previous_pose_(cv::Matx44d::eye())
@@ -408,7 +492,7 @@ public:
         "method", std::string("rgbd_icp"),
         paramDescriptor("Method of the odometry: rgbd (the photometric error of the image, cv::rgbd::RgbdOdometry), "
                         "icp (the geometric error of the depth, cv::rgbd::ICPOdometry) or rgbd_icp (both, "
-                        "cv::rgbd::RgbdICPOdometry)"));
+                        "cv::rgbd::RgbdICPOdometry); with OpenCV 5, cv::Odometry of RGB, DEPTH or RGB_DEPTH"));
     use_image_ = declare_parameter(
         "use_image", true,
         paramDescriptor("Subscribe the image; false for a depth camera without the image, of method icp"));
@@ -422,15 +506,26 @@ public:
     max_depth_ = declare_parameter("max_depth", 4.0, paramDescriptor("Maximum valid depth (m).", 0.0, 1000.0));
     keyframe_distance_ = declare_parameter(
         "keyframe_distance", 0.1,
-        paramDescriptor("The images are registered to the keyframe until the camera moves this distance (m) from it.",
+        paramDescriptor("The images are registered to the keyframe until the camera moves this distance (m) from it "
+                        "(with OpenCV 5, each image to the previous one).",
                         0.0, 10.0));
     keyframe_angle_ = declare_parameter(
         "keyframe_angle", 0.1,
-        paramDescriptor("The images are registered to the keyframe until the camera turns this angle (rad) from it.",
+        paramDescriptor("The images are registered to the keyframe until the camera turns this angle (rad) from it "
+                        "(with OpenCV 5, each image to the previous one).",
                         0.0, 3.2));
     max_depth_diff_ = declare_parameter(
         "max_depth_diff", 0.07,
         paramDescriptor("Maximum difference (m) of the depths of the corresponding points of the images.", 0.0, 10.0));
+    depth_factor_ = declare_parameter(
+        "depth_factor", 0.0,
+        paramDescriptor("The depth image divided by this is in m, e.g. 1 for 32FC1 in m, 1000 for 16UC1 in mm, 5000 "
+                        "for the PNG of TUM RGB-D; 0 for 16UC1 in mm and 32FC1 in m, with which cv::Odometry of OpenCV "
+                        "5 "
+                        "rescales the whole depth by 1/5000 when any depth is beyond 10 (m), e.g. of a far wall. With "
+                        "OpenCV 5, set it not to: the depths out of min_depth and max_depth are then not used, and the "
+                        "depth is scaled when max_depth is beyond 10.",
+                        0.0, 100000.0));
     on_set_parameters_callback_handle_ = add_on_set_parameters_callback(
         std::bind(&RGBDOdometryNodelet::parametersCallback, this, std::placeholders::_1));
 
