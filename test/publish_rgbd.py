@@ -31,7 +31,8 @@
 # ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-# Publish an RGB-D sequence in a loop: image (bgr8), depth (16UC1 in mm, registered to the image), camera_info and
+# Publish an RGB-D sequence in a loop: image (bgr8), depth (16UC1 in mm, or 32FC1 in m with --float-depth, registered
+# to the image), camera_info and
 # points (the colored points of the depth, for rviz), with the same stamps, and the static TF of the camera frame on
 # camera_link, from the color video and the depths in .npz (array "depth", uint16 mm), by default
 # test/rgbd_walking.mp4 and test/rgbd_walking_depth.npz (20 images of the TUM RGB-D freiburg3_walking_xyz sequence, CC
@@ -134,11 +135,17 @@ def main():
     parser.add_argument('--base-frame', default='camera_link')
     parser.add_argument('--distortion', type=float, default=0.0, help='k1 of the radial distortion')
     parser.add_argument('--rewind', action='store_true', help='the stamps start again at each loop')
+    parser.add_argument('--far-depth', type=float, default=0.0,
+                        help='a patch of 32x32 pixels at the top left of the depth at this depth (m), e.g. a far wall')
+    parser.add_argument('--float-depth', action='store_true', help='the depth in m (32FC1), not in mm (16UC1)')
     # without the arguments of ROS (__name:=..., __log:=... of roslaunch, --ros-args ... of ROS 2)
     argv = sys.argv[1:sys.argv.index('--ros-args')] if '--ros-args' in sys.argv else sys.argv[1:]
     args = parser.parse_args([a for a in argv if ':=' not in a])
     FX, FY, CX, CY = intrinsics(args.depth)
     frames = read_frames(args.video, args.depth)
+    if args.far_depth:
+        for _, depth in frames:
+            depth[:32, :32] = int(args.far_depth * 1000.0)
     distorted = distort(frames, args.distortion) if args.distortion else frames
     d = [args.distortion, 0.0, 0.0, 0.0, 0.0]
     k = [FX, 0.0, CX, 0.0, FY, CY, 0.0, 0.0, 1.0]
@@ -197,7 +204,9 @@ def main():
     def publish(*_):
         color, depth = frames[state['index'] % len(frames)]
         distorted_color, distorted_depth = distorted[state['index'] % len(frames)]
-        messages = [image_msg(Image, distorted_color, 'bgr8'), image_msg(Image, distorted_depth, '16UC1'), info,
+        depth_image = (image_msg(Image, distorted_depth.astype(np.float32) / 1000.0, '32FC1') if args.float_depth else
+                       image_msg(Image, distorted_depth, '16UC1'))
+        messages = [image_msg(Image, distorted_color, 'bgr8'), depth_image, info,
                     cloud_msg(PointCloud2, PointField, color, depth)]
         stamp = now()
         if args.rewind:

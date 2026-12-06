@@ -403,9 +403,10 @@ jobs:
              colcon build --packages-select opencv_apps --event-handlers console_cohesion+ --cmake-args \
                -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DOpenCV_DIR=/opt/opencv/lib/cmake/opencv5
              colcon test --packages-select opencv_apps --event-handlers console_cohesion+ \
-               --ctest-args -R "^test_rgbd_odometry$"
+               --ctest-args -R "^test_rgbd_odometry"
              colcon test-result --verbose
-             test -f build/opencv_apps/test_results/opencv_apps/test_rgbd_odometry.xunit.xml'
+             test -f build/opencv_apps/test_results/opencv_apps/test_rgbd_odometry.xunit.xml
+             test -f build/opencv_apps/test_results/opencv_apps/test_rgbd_odometry_far_depth.xunit.xml'
   opencv5-ros1:
     runs-on: ubuntu-latest
     steps:

@@ -356,7 +356,7 @@ if(BUILD_TESTING)
   endif()
   # rgbd_odometry needs the rgbd module of opencv_contrib (the ptcloud module of OpenCV 5)
   if(NOT OPENCV_HAVE_RGBD)
-    list(REMOVE_ITEM _launch_tests test/ros2/test_rgbd_odometry.py)
+    list(REMOVE_ITEM _launch_tests test/ros2/test_rgbd_odometry.py test/ros2/test_rgbd_odometry_far_depth.py)
   endif()
   # the tests of the dnn nodes download the models by libcurl
   if(NOT OPENCV_HAVE_DNN OR NOT CURL_FOUND)
