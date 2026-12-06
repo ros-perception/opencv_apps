@@ -10,12 +10,16 @@
   <arg name="approximate_sync" default="false" doc="Synchronize the image and the detections by the approximate time of the stamps, instead of the exact time" />
   <arg name="model" default="" doc="Path or URL of the person ReID model (onnx, 128x256 RGB input), empty for the YouTu ReID model of opencv_zoo" />
   <arg name="backend" default="auto" doc="Backend of cv::dnn: auto, cpu, opencl, opencl_fp16, cuda or cuda_fp16. auto uses CUDA when OpenCV is built with CUDA and a CUDA device is found, and the CPU otherwise." />
+  <arg name="use_cuda" default="false" doc="Run the node in the docker image of OpenCV with CUDA (cuda_image, built from docker/ of opencv_apps), by scripts/run_in_docker" />
+  <arg name="cuda_image" default="ghcr.io/ros-perception/opencv_apps:cuda-ros1" doc="The docker image of use_cuda of ROS 1, pulled at the first use: ghcr.io/ros-perception/opencv_apps:cuda-ros1 (ROS One, OpenCV 4.12, the target ros1 of docker/cuda/Dockerfile), or an image built from it" />
+  <arg name="launch_prefix" value="$(find opencv_apps)/scripts/run_in_docker $(arg cuda_image)" if="$(arg use_cuda)" />
+  <arg name="launch_prefix" value="" unless="$(arg use_cuda)" />
   <arg name="label" default="person" doc="Label of the detections to re-identify, empty for all of them" />
   <arg name="match_threshold" default="0.5" doc="Threshold of the cosine similarity to the person seen before to have the same id, a new id otherwise" />
   <arg name="update_rate" default="0.1" doc="Rate of the feature of the new image in the moving average of the feature of the person" />
 
   <!-- dnn_person_reid_nodelet.cpp, person re-identification with the YouTu ReID model of opencv_zoo -->
-  <node name="$(arg node_name)" pkg="opencv_apps" type="dnn_person_reid" >
+  <node name="$(arg node_name)" pkg="opencv_apps" type="dnn_person_reid" launch-prefix="$(arg launch_prefix)" >
     <remap from="image" to="$(arg image)" />
     <remap from="input" to="$(arg input)" />
     <param name="debug_view" value="$(arg debug_view)" />

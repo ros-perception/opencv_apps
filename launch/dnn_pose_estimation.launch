@@ -9,6 +9,10 @@
   <arg name="person_detection_model" default="" doc="Path or URL of the MediaPipe person detection model (onnx), empty for person_detection_mediapipe_2023mar.onnx of opencv_zoo" />
   <arg name="pose_estimation_model" default="" doc="Path or URL of the MediaPipe pose estimation model (onnx), empty for pose_estimation_mediapipe_2023mar.onnx of opencv_zoo" />
   <arg name="backend" default="auto" doc="Backend of cv::dnn: auto, cpu, opencl, opencl_fp16, cuda or cuda_fp16. auto uses CUDA when OpenCV is built with CUDA and a CUDA device is found, and the CPU otherwise." />
+  <arg name="use_cuda" default="false" doc="Run the node in the docker image of OpenCV with CUDA (cuda_image, built from docker/ of opencv_apps), by scripts/run_in_docker" />
+  <arg name="cuda_image" default="ghcr.io/ros-perception/opencv_apps:cuda-ros1" doc="The docker image of use_cuda of ROS 1, pulled at the first use: ghcr.io/ros-perception/opencv_apps:cuda-ros1 (ROS One, OpenCV 4.12, the target ros1 of docker/cuda/Dockerfile), or an image built from it" />
+  <arg name="launch_prefix" value="$(find opencv_apps)/scripts/run_in_docker $(arg cuda_image)" if="$(arg use_cuda)" />
+  <arg name="launch_prefix" value="" unless="$(arg use_cuda)" />
   <arg name="confidence_threshold" default="0.5" doc="Threshold of the confidence to detect the persons and to estimate their poses" />
   <arg name="nms_threshold" default="0.3" doc="Threshold of the overlap of the persons to suppress, by non maximum suppression" />
   <arg name="tracking" default="true" doc="Track the persons by their poses in the previous image, as MediaPipe, and run the person detection every detection_interval images, otherwise every image" />
@@ -19,7 +23,7 @@
   <arg name="smoothing_derivative_cutoff" default="1.0" doc="Cutoff frequency (Hz) of the velocity of One Euro filter" />
 
   <!-- dnn_pose_estimation_nodelet.cpp, MediaPipe pose estimation (OpenCV 4.9 or later), ~skeletons has a Skeleton for each person, whose keypoints are the 33 landmarks -->
-  <node name="$(arg node_name)" pkg="opencv_apps" type="dnn_pose_estimation" >
+  <node name="$(arg node_name)" pkg="opencv_apps" type="dnn_pose_estimation" launch-prefix="$(arg launch_prefix)" >
     <remap from="image" to="$(arg image)" />
     <param name="use_camera_info" value="$(arg use_camera_info)" />
     <param name="debug_view" value="$(arg debug_view)" />

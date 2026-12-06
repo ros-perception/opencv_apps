@@ -10,9 +10,13 @@
   <arg name="mask_dilation" default="10" doc="Pixels to dilate the region to fill by, as the masks of segmentation (e.g. ~/label of dnn_semantic_segmentation) miss the edges of the objects, which LaMa extends otherwise" />
   <arg name="model" default="" doc="Path or URL of the model (onnx) of the same input and output as LaMa, empty for LaMa of opencv_zoo" />
   <arg name="backend" default="cpu" doc="Backend of cv::dnn: auto, cpu, opencl, opencl_fp16, cuda or cuda_fp16. auto uses CUDA when OpenCV is built with CUDA and a CUDA device is found, and the CPU otherwise. cpu by default, as OpenCV 5.1 runs LaMa on the CPU also with cuda, which is slower" />
+  <arg name="use_cuda" default="false" doc="Run the node in the docker image of OpenCV with CUDA (cuda_image, built from docker/ of opencv_apps), by scripts/run_in_docker" />
+  <arg name="cuda_image" default="ghcr.io/ros-perception/opencv_apps:opencv5-cuda-ros1" doc="The docker image of use_cuda of ROS 1, pulled at the first use: ghcr.io/ros-perception/opencv_apps:opencv5-cuda-ros1 (ROS One, OpenCV 5.1, the target ros1 of docker/cuda/Dockerfile; LaMa needs OpenCV 5), or an image built from it" />
+  <arg name="launch_prefix" value="$(find opencv_apps)/scripts/run_in_docker $(arg cuda_image)" if="$(arg use_cuda)" />
+  <arg name="launch_prefix" value="" unless="$(arg use_cuda)" />
 
   <!-- dnn_inpainting_nodelet.cpp, DNN inpainting of the rect of ~set_roi and the mask, LaMa (OpenCV 5.0 or later) -->
-  <node name="$(arg node_name)" pkg="opencv_apps" type="dnn_inpainting" >
+  <node name="$(arg node_name)" pkg="opencv_apps" type="dnn_inpainting" launch-prefix="$(arg launch_prefix)" >
     <remap from="image" to="$(arg image)" />
     <remap from="mask" to="$(arg mask)" />
     <param name="use_camera_info" value="$(arg use_camera_info)" />

@@ -9,12 +9,16 @@
   <arg name="detection_model" default="" doc="Path or URL of the YuNet model (onnx), empty for the default for this OpenCV version" />
   <arg name="recognition_model" default="" doc="Path or URL of the facial expression recognition model (onnx), empty for MobileFaceNet of opencv_zoo" />
   <arg name="backend" default="auto" doc="Backend of cv::dnn: auto, cpu, opencl, opencl_fp16, cuda or cuda_fp16. auto uses CUDA when OpenCV is built with CUDA and a CUDA device is found, and the CPU otherwise." />
+  <arg name="use_cuda" default="false" doc="Run the node in the docker image of OpenCV with CUDA (cuda_image, built from docker/ of opencv_apps), by scripts/run_in_docker" />
+  <arg name="cuda_image" default="ghcr.io/ros-perception/opencv_apps:cuda-ros1" doc="The docker image of use_cuda of ROS 1, pulled at the first use: ghcr.io/ros-perception/opencv_apps:cuda-ros1 (ROS One, OpenCV 4.12, the target ros1 of docker/cuda/Dockerfile), or an image built from it" />
+  <arg name="launch_prefix" value="$(find opencv_apps)/scripts/run_in_docker $(arg cuda_image)" if="$(arg use_cuda)" />
+  <arg name="launch_prefix" value="" unless="$(arg use_cuda)" />
   <arg name="score_threshold" default="0.9" doc="Threshold of the score to detect the faces" />
   <arg name="nms_threshold" default="0.3" doc="Threshold of the overlap of the faces to suppress, by non maximum suppression" />
   <arg name="top_k" default="5000" doc="Number of the candidates to keep before non maximum suppression" />
 
   <!-- dnn_facial_expression_recognition_nodelet.cpp, DNN facial expression recognition, YuNet and MobileFaceNet of opencv_zoo -->
-  <node name="$(arg node_name)" pkg="opencv_apps" type="dnn_facial_expression_recognition" >
+  <node name="$(arg node_name)" pkg="opencv_apps" type="dnn_facial_expression_recognition" launch-prefix="$(arg launch_prefix)" >
     <remap from="image" to="$(arg image)" />
     <param name="use_camera_info" value="$(arg use_camera_info)" />
     <param name="debug_view" value="$(arg debug_view)" />

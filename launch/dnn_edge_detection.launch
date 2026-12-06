@@ -8,11 +8,15 @@
   <arg name="queue_size" default="3" doc="Specify queue_size of input image subscribers" />
   <arg name="model" default="" doc="Path or URL of the model (onnx) of the same input and output as DexiNed, empty for DexiNed of opencv_zoo (OpenCV 4.12 or later)" />
   <arg name="backend" default="auto" doc="Backend of cv::dnn: auto, cpu, opencl, opencl_fp16, cuda or cuda_fp16. auto uses CUDA when OpenCV is built with CUDA and a CUDA device is found, and the CPU otherwise." />
+  <arg name="use_cuda" default="false" doc="Run the node in the docker image of OpenCV with CUDA (cuda_image, built from docker/ of opencv_apps), by scripts/run_in_docker" />
+  <arg name="cuda_image" default="ghcr.io/ros-perception/opencv_apps:cuda-ros1" doc="The docker image of use_cuda of ROS 1, pulled at the first use: ghcr.io/ros-perception/opencv_apps:cuda-ros1 (ROS One, OpenCV 4.12, the target ros1 of docker/cuda/Dockerfile), or an image built from it" />
+  <arg name="launch_prefix" value="$(find opencv_apps)/scripts/run_in_docker $(arg cuda_image)" if="$(arg use_cuda)" />
+  <arg name="launch_prefix" value="" unless="$(arg use_cuda)" />
   <arg name="input_width" default="512" doc="Width of the network input, 512 for DexiNed" />
   <arg name="input_height" default="512" doc="Height of the network input, 512 for DexiNed" />
 
   <!-- dnn_edge_detection_nodelet.cpp, DNN edge detection, DexiNed of opencv_zoo by default -->
-  <node name="$(arg node_name)" pkg="opencv_apps" type="dnn_edge_detection" >
+  <node name="$(arg node_name)" pkg="opencv_apps" type="dnn_edge_detection" launch-prefix="$(arg launch_prefix)" >
     <remap from="image" to="$(arg image)" />
     <param name="use_camera_info" value="$(arg use_camera_info)" />
     <param name="debug_view" value="$(arg debug_view)" />
