@@ -1,13 +1,16 @@
 #!/bin/bash
-# Run a node of opencv_apps in a docker image of OpenCV with CUDA (docker/cuda, docker/opencv5-cuda), e.g. as the
-# launch-prefix of use_cuda:=true of the launch files of the dnn nodes:
+# Run a node of opencv_apps in a docker image of OpenCV with CUDA (the targets ros2 and ros1 of docker/cuda/Dockerfile),
+# e.g. as the launch-prefix of use_cuda:=true of the launch files of the dnn nodes:
 #   run_in_docker IMAGE EXECUTABLE [ARGUMENTS...]
 # EXECUTABLE (of the host) runs as the executable of the same name of opencv_apps in IMAGE, with the GPUs, the network,
 # the IPC (the shared memory of DDS) and the processes of the host, as the user of the host, with the ROS environment
-# of the host (ROS_DOMAIN_ID, RMW_IMPLEMENTATION, ...), ~/.ros (the downloaded models) and /tmp (the parameters of
-# launch). IMAGE is pulled if it is not on the host, e.g. ghcr.io/ros-perception/opencv_apps:cuda (docker pull
-# ghcr.io/ros-perception/opencv_apps:cuda), or built from docker/ of opencv_apps, e.g.
-# docker build -f docker/cuda/Dockerfile -t opencv_apps:cuda .
+# of the host (ROS_DOMAIN_ID, RMW_IMPLEMENTATION, ... of ROS 2, ROS_MASTER_URI, ROS_IP, ... of ROS 1), ~/.ros (the
+# downloaded models, and the logs of ROS 1) and /tmp (the parameters of launch). IMAGE is pulled if it is not on the
+# host, e.g. ghcr.io/ros-perception/opencv_apps:cuda-ros2 (docker pull ghcr.io/ros-perception/opencv_apps:cuda-ros2),
+# or built from docker/ of opencv_apps, e.g.
+#   docker build -f docker/cuda/Dockerfile --target ros2 -t opencv_apps:cuda-ros2 .
+# OPENCV_APPS_DOCKER_GPUS is the GPUs given to the container (--gpus of docker run), all by default, or empty to run
+# without the GPUs (on the CPU, e.g. on a host without the NVIDIA Container Toolkit).
 set -e
 if [ $# -lt 2 ]; then
   echo "usage: $0 IMAGE EXECUTABLE [ARGUMENTS...]" >&2
@@ -22,23 +25,28 @@ if ! docker image inspect "$image" > /dev/null 2>&1; then
   if ! docker pull "$image" >&2; then
     echo "$0: failed to pull the docker image $image; pull it by" >&2
     echo "  docker pull $image" >&2
-    echo "checking the name and the tag of the image (the tags of ghcr.io/ros-perception/opencv_apps are cuda" \
-         "and opencv5-cuda), the network, and the login of docker (docker login ghcr.io, when it is denied)" >&2
+    echo "checking the name and the tag of the image (the tags of ghcr.io/ros-perception/opencv_apps are" \
+         "cuda-ros2, cuda-ros1, opencv5-cuda-ros2 and opencv5-cuda-ros1), the network, and the login of docker" \
+         "(docker login ghcr.io, when it is denied)" >&2
     exit 1
   fi
 fi
 environment=()
 for name in ROS_DOMAIN_ID ROS_LOCALHOST_ONLY ROS_AUTOMATIC_DISCOVERY_RANGE ROS_STATIC_PEERS RMW_IMPLEMENTATION \
             FASTDDS_DEFAULT_PROFILES_FILE FASTRTPS_DEFAULT_PROFILES_FILE CYCLONEDDS_URI RCUTILS_LOGGING_BUFFERED_STREAM \
-            RCUTILS_COLORIZED_OUTPUT DISPLAY; do
+            RCUTILS_COLORIZED_OUTPUT ROS_MASTER_URI ROS_IP ROS_HOSTNAME ROS_NAMESPACE ROSCONSOLE_FORMAT \
+            ROSCONSOLE_CONFIG_FILE DISPLAY; do
   [ -n "${!name}" ] && environment+=(-e "$name=${!name}")
 done
 mkdir -p "$HOME/.ros"
 # the X server of the host for debug_view (/tmp/.X11-unix is in /tmp)
 xauthority=${XAUTHORITY:-$HOME/.Xauthority}
 [ -f "$xauthority" ] && environment+=(-e "XAUTHORITY=$xauthority" -v "$xauthority:$xauthority:ro")
-# the node of the ROS distribution of the image, which receives SIGINT and SIGTERM of launch by docker run
-exec docker run --rm --init --gpus all --net=host --ipc=host --pid=host \
+gpus=()
+[ -n "${OPENCV_APPS_DOCKER_GPUS-all}" ] && gpus=(--gpus "${OPENCV_APPS_DOCKER_GPUS-all}")
+# the node of the ROS distribution of the image (the executable in the install space of colcon of ROS 2, or of catkin
+# of ROS 1), which receives SIGINT and SIGTERM of launch (and roslaunch) by docker run
+exec docker run --rm --init "${gpus[@]}" --net=host --ipc=host --pid=host \
   --user "$(id -u):$(id -g)" -e HOME="$HOME" -v "$HOME/.ros:$HOME/.ros" -v /tmp:/tmp "${environment[@]}" \
-  "$image" bash -c '. /opt/ros/*/setup.sh && . /ws/install/setup.sh && exec /ws/install/opencv_apps/lib/opencv_apps/"$0" "$@"' \
+  "$image" bash -c '. /opt/ros/*/setup.sh && . /ws/install/setup.sh && for d in /ws/install/opencv_apps/lib/opencv_apps /ws/install/lib/opencv_apps; do [ -x "$d/$0" ] && exec "$d/$0" "$@"; done; echo "$0 of opencv_apps is not in the image" >&2; exit 1' \
   "$executable" "$@"
