@@ -2,6 +2,14 @@
 Changelog for package opencv_apps
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+3.1.2 (2026-12-11)
+------------------
+* Add LICENSE (BSD 3-Clause), and ``BSD-3-Clause`` in package.xml (`#206 <https://github.com/ros-perception/opencv_apps/issues/206>`_)
+* rgbd_odometry with OpenCV 5 (``cv::Odometry`` of the ptcloud module), ROS 1 and ROS 2, with ``depth_factor`` for the depth images in other units (`#205 <https://github.com/ros-perception/opencv_apps/issues/205>`_)
+* ROS 1: ``use_cuda`` and ``cuda_image`` of the launch files of the dnn nodes, which run in the docker image of OpenCV with CUDA for ROS One (`#204 <https://github.com/ros-perception/opencv_apps/issues/204>`_)
+* dnn_depth_estimation: the error of the OpenCV version needed by Depth Anything V2 Metric, and the notes of ``use_cuda:=true`` with humble (`#200 <https://github.com/ros-perception/opencv_apps/issues/200>`_)
+* Contributors: Kei Okada
+
 3.1.1 (2026-12-01)
 ------------------
 * Support ROS 2 humble: cv_bridge.h of humble, and the subscribers polled every second instead of the matched events, which rclcpp of humble does not have (`#197 <https://github.com/ros-perception/opencv_apps/issues/197>`_)
