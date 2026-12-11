@@ -14,7 +14,7 @@
   <maintainer email="kei.okada@gmail.com">Kei Okada</maintainer>
   <author email="kei.okada@gmail.com">Kei Okada</author>
 
-  <license>BSD</license>
+  <license>BSD-3-Clause</license>
 
   <url type="website">https://ros-perception.github.io/opencv_apps/</url>
   <url type="repository">https://github.com/ros-perception/opencv_apps</url>
